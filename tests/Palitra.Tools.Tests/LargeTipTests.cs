@@ -86,25 +86,21 @@ public class LargeTipTests
             }
     }
 
-    // Splitting a pressure change into full sweeps took over 300 ms a move here.
+    // Splitting a pressure change into full sweeps painted each area dozens of times over.
     [Fact]
-    public void A_huge_square_brush_with_changing_pressure_keeps_up()
+    public void A_huge_brush_with_changing_pressure_paints_each_move_once()
     {
         var canvas = Setup(BrushTip.Square, 500, 2000, 1500);
         canvas.Context.PressureChangesSize = true;
         var tool = new BrushTool(canvas.Context);
         tool.PointerDown(Press(400, 700, 0.5f));
-        var clock = new System.Diagnostics.Stopwatch();
-        var times = new List<double>();
-        for (int i = 1; i <= 9; i++)
-        {
-            clock.Restart();
-            tool.PointerMove(Press(400 + i * 5, 700, i % 2 == 0 ? 0.55f : 0.8f));
-            times.Add(clock.Elapsed.TotalMilliseconds);
-        }
-        tool.Cancel();
-        times.Sort();
+        long announced = 0;
+        canvas.Document.Invalidated += area => announced += (long)area.Width * area.Height;
 
-        Assert.True(times[4] < 100, $"{times[4]:F0} ms a move");
+        for (int i = 1; i <= 9; i++) tool.PointerMove(Press(400 + i * 5, 700, i % 2 == 0 ? 0.55f : 0.8f));
+
+        tool.Cancel();
+        // Nine sweeps of at most 410 by 410 pixels, plus what Cancel announces.
+        Assert.InRange(announced, 1, 12L * 420 * 420);
     }
 }

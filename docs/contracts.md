@@ -158,7 +158,9 @@ Ids: `shapes`, `line`, `text`, `gradient`, `clone-stamp`, `recolor`.
   stroke then stays until a new source is set. `Overlay` has one `CloneSource` handle.
   The button color's alpha sets the opacity.
 - Recolor: the left button paints the primary color, the right the secondary, over
-  pixels within `Tolerance` of the sampled color. Their differences from it are kept.
+  pixels within `Tolerance` of the sampled color. Their differences from it are kept. A fully
+  transparent pixel, or any pixel when the sampled color is fully transparent, has no
+  color to differ by and takes the new one; its alpha shifts like the rest.
 - Arrow keys during a right drag reach the tool as `Nudge` and rotate.
 - `ToolOverlay` adds `OpenOutline`, `Caret` and `Highlights`.
 

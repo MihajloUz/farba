@@ -161,8 +161,19 @@ public sealed class FillTool(ToolContext context) : ITool
 
     public void Finish()
     {
-        if (_live is { Painted.IsEmpty: false } live) live.Edit.Commit();
+        if (_live is { } live && Differs(live)) live.Edit.Commit();
         Cancel();
+    }
+
+    /// <summary>A fill in the color already there leaves no step.</summary>
+    private static bool Differs(Live live)
+    {
+        var area = live.Painted;
+        for (int y = area.Y; y < area.Y + area.Height; y++)
+            if (!live.Edit.Target.Row(y).Slice(area.X, area.Width)
+                    .SequenceEqual(live.Original.Row(y).Slice(area.X, area.Width)))
+                return true;
+        return false;
     }
 
     public void Cancel()

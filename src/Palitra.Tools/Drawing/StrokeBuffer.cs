@@ -25,6 +25,20 @@ internal sealed class StrokeBuffer(Surface target, Func<int, int, byte> selectio
     /// <summary>How this stroke changes a pixel. Set before the first row is painted.</summary>
     public PixelPaint Paint { private get; set; } = (_, _, under, _) => under;
 
+    /// <summary>Whether any pixel now differs from what it was.</summary>
+    public bool Changed()
+    {
+        foreach (var ((tx, ty), tile) in _tiles)
+        {
+            int left = tx * Size, top = ty * Size;
+            int width = Math.Min(Size, target.Width - left), height = Math.Min(Size, target.Height - top);
+            for (int y = 0; y < height; y++)
+                if (!target.Row(top + y).Slice(left, width).SequenceEqual(tile.Original.AsSpan(y * Size, width)))
+                    return true;
+        }
+        return false;
+    }
+
     /// <summary>A pixel as it was before the stroke.</summary>
     public Bgra Original(int x, int y) =>
         _tiles.TryGetValue((x / Size, y / Size), out var tile)

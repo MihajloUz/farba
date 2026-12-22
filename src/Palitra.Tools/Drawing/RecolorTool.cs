@@ -33,11 +33,15 @@ public sealed class RecolorTool(ToolContext context) : StrokeTool(context)
         return (_, _, under, strength) =>
         {
             if (!match.Matches(under)) return under;
-            var shifted = new Bgra(
-                Shift(under.B, target.B, replacement.B),
-                Shift(under.G, target.G, replacement.G),
-                Shift(under.R, target.R, replacement.R),
-                Shift(under.A, target.A, replacement.A));
+            // Full transparency has no color of its own: there is no difference to keep.
+            var shifted = under.A == 0 || target.A == 0
+                ? replacement
+                : new Bgra(
+                    Shift(under.B, target.B, replacement.B),
+                    Shift(under.G, target.G, replacement.G),
+                    Shift(under.R, target.R, replacement.R),
+                    under.A);
+            shifted = shifted with { A = Shift(under.A, target.A, replacement.A) };
             return PixelMath.Mix(under, shifted, strength);
         };
     }

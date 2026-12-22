@@ -14,6 +14,9 @@ internal sealed class TextBuffer
     /// jumps ask for it at every character.</summary>
     private int[] _boundaries = [0];
 
+    /// <summary>How often the whole text has been read to find them.</summary>
+    public int Scans { get; private set; }
+
     public string Text { get; private set; } = "";
     public int Caret { get; private set; }
     /// <summary>The other end of the selection; equal to the caret without one.</summary>
@@ -106,6 +109,7 @@ internal sealed class TextBuffer
 
     private int[] Boundaries()
     {
+        Scans++;
         var found = new List<int>();
         for (int i = 0; i < Text.Length; i += StringInfo.GetNextTextElementLength(Text, i)) found.Add(i);
         found.Add(Text.Length);

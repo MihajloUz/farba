@@ -317,22 +317,17 @@ public class TextToolTests
         Assert.StartsWith("a", Text());
     }
 
-    // Looking a fallback font up for every character took over 300 ms a key here.
+    // Searching the installed fonts for every character took over 300 ms a key here.
     [Fact]
-    public void Typing_in_a_long_text_that_needs_another_font_stays_quick()
+    public void Another_font_is_searched_for_once_per_character_not_once_per_key()
     {
         Start(string.Concat(Enumerable.Repeat("中文字体测试换行好的\n", 50)));
-        var clock = new System.Diagnostics.Stopwatch();
-        var times = new List<double>();
-        for (int i = 0; i < 7; i++)
-        {
-            clock.Restart();
-            _tool.TypeText("中");
-            times.Add(clock.Elapsed.TotalMilliseconds);
-        }
-        times.Sort();
+        int searches = _tool.FontSearches;
 
-        Assert.True(times[3] < 150, $"{times[3]:F0} ms a key");
+        for (int i = 0; i < 7; i++) _tool.TypeText("中");
+
+        Assert.InRange(searches, 0, 10);
+        Assert.Equal(searches, _tool.FontSearches);
     }
 
     [Fact]
@@ -415,16 +410,16 @@ public class TextToolTests
 
     // Each step back used to read the text from its start: seconds in a very long word.
     [Fact]
-    public void Word_jumps_stay_quick_in_a_very_long_word()
+    public void Word_jumps_do_not_read_the_text_again()
     {
         Start(new string('a', 8000));
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        int scans = _tool.TextScans;
 
         Key(TextKey.Left, ctrl: true);
         Key(TextKey.Right, ctrl: true);
         Key(TextKey.Left, ctrl: true, shift: true);
 
-        Assert.True(clock.Elapsed.TotalMilliseconds < 500, $"{clock.Elapsed.TotalMilliseconds:F0} ms");
+        Assert.Equal(scans, _tool.TextScans);
         Assert.Equal(8000, _tool.SelectedText.Length);
     }
 }
