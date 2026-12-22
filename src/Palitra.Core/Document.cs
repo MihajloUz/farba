@@ -85,8 +85,12 @@ public sealed partial class Document
     public IEditTransaction BeginEdit(string name)
     {
         CancelPendingEdit();
-        return _pending = new EditTransaction(this, _layers[ActiveLayerIndex], name);
+        var edit = _pending = new EditTransaction(this, _layers[ActiveLayerIndex], name);
+        History.RaiseChanged();
+        return edit;
     }
+
+    internal bool HasPendingEdit => _pending is not null;
 
     internal bool CancelPendingEdit()
     {
