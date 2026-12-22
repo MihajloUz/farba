@@ -58,6 +58,7 @@ internal sealed class FakeBackend : IBackend
     public Exception? SaveError { get; set; }
     public ITool? Tool { get; set; }
 
+    public string? ReadOnly { get; set; }
     public List<SaveOptions> Options { get; } = [];
     /// <summary>Set to hold a save open until the test completes it.</summary>
     public TaskCompletionSource? Gate { get; set; }
@@ -68,13 +69,23 @@ internal sealed class FakeBackend : IBackend
     public async Task Save(Document d, string path, SaveOptions options)
     {
         if (SaveError is not null) throw SaveError;
+        if (path == ReadOnly) throw new UnauthorizedAccessException("The file is read-only.");
         if (Gate is not null) await Gate.Task;
         Saved.Add(path);
         Options.Add(options);
         d.MarkSaved();
     }
 
-    public ITool? CreateTool(string id, ToolContext context) => Tool;
+    public ITool? CreateTool(string id, ToolContext context) => Tool ?? new IdleTool(id);
+}
+
+internal sealed class IdleTool(string id) : ITool
+{
+    public string Id => id;
+    public void PointerDown(ToolInput input) { }
+    public void PointerMove(ToolInput input) { }
+    public void PointerUp(ToolInput input) { }
+    public void Cancel() { }
 }
 
 internal sealed class FakeDialogs : IDialogs

@@ -25,9 +25,10 @@ public static class ToolCatalog
     public static ToolInfo Get(string id) => All.First(t => t.Id == id);
 
     /// <summary>The tool a key press selects, given the current one.</summary>
-    public static string Next(char key, string current, bool backwards)
+    public static string Next(char key, string current, bool backwards, Func<string, bool> available)
     {
-        var group = All.Where(t => t.Key == key).Select(t => t.Id).ToList();
+        var group = All.Where(t => t.Key == key && available(t.Id)).Select(t => t.Id).ToList();
+        if (group.Count == 0) return current;
         var at = group.IndexOf(current);
         if (at < 0) return backwards ? group[^1] : group[0];
         return group[(at + (backwards ? group.Count - 1 : 1)) % group.Count];

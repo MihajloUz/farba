@@ -97,7 +97,8 @@ public sealed partial class MainWindow
         catch (Exception e)
         {
             await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {e.Message}");
-            return false;
+            // A file that may not be written can still be saved somewhere else.
+            return e is UnauthorizedAccessException && await TrySave(tab, null);
         }
         tab.Path = path;
         tab.SaveOptions = options;

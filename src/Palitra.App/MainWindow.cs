@@ -205,7 +205,8 @@ public sealed partial class MainWindow : Window
 
     private Control OptionsRow()
     {
-        _toolList.ItemsSource = ToolCatalog.All.Select(t => t.Name).ToList();
+        _toolList.ItemsSource = ToolCatalog.All
+            .Select(t => new ComboBoxItem { Content = t.Name, IsEnabled = IsToolAvailable(t.Id) }).ToList();
         _toolList.Focusable = false;
         _toolList.SelectionChanged += (_, _) =>
         {
@@ -325,7 +326,7 @@ public sealed partial class MainWindow : Window
             var letter = (char)('A' + (e.Key - Key.A));
             if (ToolCatalog.All.All(t => t.Key != letter)) return;
             e.Handled = true;
-            SelectTool(ToolCatalog.Next(letter, ToolId, modifiers == KeyModifiers.Shift));
+            SelectTool(ToolCatalog.Next(letter, ToolId, modifiers == KeyModifiers.Shift, IsToolAvailable));
         }
     }
 
@@ -375,7 +376,7 @@ public sealed partial class MainWindow : Window
 
     public void SelectTool(string id)
     {
-        if (ToolId == id) return;
+        if (ToolId == id || !IsToolAvailable(id)) return;
         Canvas.FinishEdit();
         _previousTool = ToolId;
         ToolId = Canvas.ToolId = id;
@@ -385,6 +386,9 @@ public sealed partial class MainWindow : Window
     }
 
     private string _previousTool = "";
+
+    /// <summary>Zoom and pan belong to the app. The rest exist once the engine builds them.</summary>
+    public bool IsToolAvailable(string id) => id is "zoom" or "pan" || ToolFor(id) is not null;
 
     private ITool? ToolFor(string id)
     {

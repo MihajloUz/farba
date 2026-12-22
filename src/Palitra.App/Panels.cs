@@ -30,6 +30,7 @@ public sealed partial class MainWindow
                 Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Center,
                 VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent,
             };
+            button.IsEnabled = IsToolAvailable(tool.Id);
             ToolTip.SetTip(button, $"{tool.Name} ({tool.Key})");
             button.Click += (_, _) => SelectTool(tool.Id);
             _toolButtons[tool.Id] = button;

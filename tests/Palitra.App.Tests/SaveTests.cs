@@ -35,6 +35,18 @@ public class SaveTests
         Assert.Equal("a.palitra", rig.Dialogs.Suggested[^1]);
     });
 
+    [Fact]
+    public Task A_read_only_file_is_reported_and_save_as_is_offered() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Backend.ReadOnly = "/tmp/locked.png";
+        rig.Dialogs.SavePaths.Enqueue("/tmp/locked.png");
+        rig.Dialogs.SavePaths.Enqueue("/tmp/copy.png");
+        Save(rig);
+        Assert.Single(rig.Dialogs.Errors);
+        Assert.Equal(["/tmp/copy.png"], rig.Backend.Saved);
+    });
+
     [Theory]
     [InlineData(1, ".png")]
     [InlineData(2, ".palitra")]
