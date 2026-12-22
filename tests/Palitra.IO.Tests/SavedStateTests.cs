@@ -11,13 +11,14 @@ public sealed class SavedStateTests : IDisposable
 
     private string In(string name) => Path.Combine(_folder, name);
 
-    private static bool Save(Document d, string path) => ImageFile.Save(d, path, new SaveOptions());
+    private static SaveResult Save(Document d, string path) => ImageFile.Save(d, path, new SaveOptions());
 
     public static TheoryData<string> Flat => new("a.png", "a.jpg", "a.bmp", "a.webp");
 
     private static Document Changed(Action<Document> change)
     {
         var d = new Document(4, 4);
+        for (int y = 0; y < 4; y++) d.Layers[0].Surface.Row(y).Fill(new Bgra(255, 255, 255, 255));
         using (var edit = d.BeginEdit("Paint"))
         {
             edit.Touch(new RectI(0, 0, 1, 1));
@@ -41,7 +42,7 @@ public sealed class SavedStateTests : IDisposable
     public void A_single_plain_layer_is_fully_saved(string name)
     {
         var d = Changed(_ => { });
-        Assert.True(Save(d, In(name)));
+        Assert.Equal(SaveResult.Complete, Save(d, In(name)));
         Assert.False(d.IsDirty);
     }
 
@@ -55,14 +56,40 @@ public sealed class SavedStateTests : IDisposable
         foreach (var name in new[] { "a.png", "a.jpg", "a.bmp", "a.webp" })
         {
             var d = Changed(LosesSomething[what]);
-            Assert.False(Save(d, In(name)));
+            Assert.Equal(SaveResult.LayersLost, Save(d, In(name)));
             Assert.True(d.IsDirty);
             Assert.True(File.Exists(In(name)));
         }
 
         var kept = Changed(LosesSomething[what]);
-        Assert.True(Save(kept, In("a.palitra")));
+        Assert.Equal(SaveResult.Complete, Save(kept, In("a.palitra")));
         Assert.False(kept.IsDirty);
+    }
+
+    [Theory]
+    [InlineData("a.jpg", SaveResult.TransparencyLost)]
+    [InlineData("a.jpeg", SaveResult.TransparencyLost)]
+    [InlineData("a.bmp", SaveResult.TransparencyLost)]
+    [InlineData("a.png", SaveResult.Complete)]
+    [InlineData("a.webp", SaveResult.Complete)]
+    [InlineData("a.palitra", SaveResult.Complete)]
+    public void Transparency_is_lost_only_in_formats_put_on_white(string name, SaveResult expected)
+    {
+        // One pixel that is not quite opaque is enough.
+        var d = Changed(d => d.Layers[0].Surface[3, 3] = new Bgra(9, 9, 9, 254));
+
+        Assert.Equal(expected, Save(d, In(name)));
+
+        Assert.Equal(expected != SaveResult.Complete, d.IsDirty);
+    }
+
+    [Fact]
+    public void Lost_layers_are_reported_before_lost_transparency()
+    {
+        var d = new Document(2, 2);
+        d.AddLayer();
+        Assert.Equal(SaveResult.LayersLost, Save(d, In("a.jpg")));
+        Assert.True(d.IsDirty);
     }
 
     [Theory]
