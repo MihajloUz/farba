@@ -114,3 +114,30 @@ public class LossyTests
         Assert.Equal(800, rig.Window.ActiveDocument.Width);
     });
 }
+
+public class SaveCopyNameTests
+{
+    [Theory]
+    [InlineData(SaveResult.LayersLost, 1, ".palitra")] // one hidden or Multiply layer
+    [InlineData(SaveResult.LayersLost, 2, ".palitra")]
+    [InlineData(SaveResult.TransparencyLost, 1, ".png")]
+    public Task Save_copy_suggests_a_format_that_keeps_what_was_lost(SaveResult lost, int layers, string extension) => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        for (var i = 1; i < layers; i++) rig.Window.ActiveDocument.AddLayer();
+        if (layers == 1)
+        {
+            rig.Window.ActiveDocument.AddLayer();
+            rig.Window.ActiveDocument.DeleteLayer(1);
+        }
+        rig.Backend.Result = _ => lost;
+        rig.Dialogs.SavePath = "/tmp/a.bmp";
+        rig.Press(Key.S, KeyModifiers.Control);
+
+        rig.Dialogs.Choice = CloseChoice.Save;
+        rig.Dialogs.SavePath = null; // cancel the picker, only the suggestion matters
+        rig.Press(Key.W, KeyModifiers.Control);
+
+        Assert.Equal("a" + extension, rig.Dialogs.Suggested[^1]);
+    });
+}

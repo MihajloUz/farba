@@ -142,8 +142,13 @@ public sealed partial class MainWindow
             : $"The see-through areas are white in {file}.";
     }
 
-    private static string SuggestedName(ImageTab tab) =>
-        System.IO.Path.GetFileNameWithoutExtension(tab.Name) + (tab.Document.Layers.Count > 1 ? ".palitra" : ".png");
+    /// <summary>A name whose format keeps what the picture holds, or what the last save dropped.</summary>
+    private static string SuggestedName(ImageTab tab)
+    {
+        var plain = tab.Document.Layers is [{ Visible: true, Opacity: 255, BlendMode: BlendMode.Normal }];
+        var keeps = plain && tab.Loss?.Result != SaveResult.LayersLost ? ".png" : ".palitra";
+        return System.IO.Path.GetFileNameWithoutExtension(tab.Name) + keeps;
+    }
 
     /// <summary>
     /// Takes no input while a file is read or written, so the document can't change under
