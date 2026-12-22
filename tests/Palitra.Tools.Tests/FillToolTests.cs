@@ -223,6 +223,24 @@ public class FillToolTests
 
         Assert.Equal(100, Reds);
     }
+
+    [Fact]
+    public void Switching_to_image_sampling_does_not_sample_the_live_fill_itself()
+    {
+        var c = new Canvas(3, 1);
+        c.Surface[0, 0] = Canvas.Black;
+        c.Surface[1, 0] = Canvas.Black;
+        c.Surface[2, 0] = Canvas.Red;
+        c.Context.Primary = Canvas.Red;
+        c.Context.Tolerance = 0;
+        new FillTool(c.Context).PointerDown(At(0, 0));
+
+        c.Context.SampleSource = SampleSource.Image;
+        var green = new Bgra(0, 255, 0, 255);
+        c.Context.Primary = green;
+
+        Assert.Equal([green, green, Canvas.Red], c.Surface.Row(0).ToArray());
+    }
 }
 
 public class FillAgainstReferenceTests

@@ -60,14 +60,14 @@ sealed class ToolContext { Document Document; Bgra Primary, Secondary; double Br
 ### Task 3: File formats (paint-net-00)
 **Files:** `src/Palitra.IO/`, `tests/Palitra.IO.Tests/`
 **Produces:** `ImageFile.Load(string path) : Document`, `ImageFile.Save(Document d, string path, SaveOptions o)`; throws `ImageFormatException` with a readable message.
-- [ ] Failing tests: PNG round trip is pixel-exact including alpha; native `.palitra` (zip with JSON manifest and PNG layers) keeps every layer property; a truncated file throws `ImageFormatException`; type is detected from content; a failed save leaves the old file byte-identical (write to a temporary file, then rename).
-- [ ] Implement PNG, JPEG, BMP, WebP and `.palitra`; pass; commit.
+- [x] Failing tests: PNG round trip is pixel-exact including alpha; native `.palitra` (zip with JSON manifest and PNG layers) keeps every layer property; a truncated file throws `ImageFormatException`; type is detected from content; a failed save leaves the old file byte-identical (write to a temporary file, then rename).
+- [x] Implement PNG, JPEG, BMP, WebP and `.palitra`; pass; commit.
 
 ### Task 4: Drawing tools (paint-net-88)
 **Files:** `src/Palitra.Tools/Drawing/`, `tests/Palitra.Tools.Tests/`
 **Consumes:** Task 1 contracts. Use a small in-memory transaction fake until Task 2 merges.
-- [ ] Failing tests: fast strokes have no gaps; strokes clip to canvas and selection; right button uses the secondary color; eraser lowers alpha; `Cancel` restores pixels; fill respects tolerance in contiguous and global modes; picker reads the clicked color.
-- [ ] Implement pencil, brush, eraser, fill, color picker; pass; commit each.
+- [x] Failing tests: fast strokes have no gaps; strokes clip to canvas and selection; right button uses the secondary color; eraser lowers alpha; `Cancel` restores pixels; fill respects tolerance in contiguous and global modes; picker reads the clicked color.
+- [x] Implement pencil, brush, eraser, fill, color picker; pass; commit each.
 
 ### Task 5: Selection and move tools (paint-net-88, after Task 2 merges)
 **Files:** `src/Palitra.Tools/Selecting/`, matching tests

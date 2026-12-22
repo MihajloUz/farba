@@ -79,6 +79,8 @@ sealed class ImageFormatException : Exception
   `UnauthorizedAccessException`. The app catches those too.
 - Limits: 65535 pixels per side, 250 megapixels per image, and 1000 layers or
   1000 megapixels across all layers in a `.palitra` file.
+  `Save` and `Load` use the same check, so a file that saves also opens. Past a
+  limit, `Save` throws `ImageFormatException` and writes nothing.
 
 ## History
 - `Entries` lists every step, oldest first. Those from `Position` on are undone.
