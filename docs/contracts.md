@@ -14,6 +14,12 @@ changing one. `src/Palitra.Core/Tooling.cs` holds the tool types.
   `(area.X, area.Y)` goes to `target[0, 0]`. It throws `ArgumentException` if
   `target` is smaller than `area` or `area` leaves the document.
 
+- Render only what is visible or invalidated. Compositing all of a 4000x3000
+  image with 5 layers took about 350 ms in the first benchmark.
+- Overlay picks multiply or screen from the lower pixel, the usual definition.
+  Paint.NET's documentation can be read as using the upper one. Unconfirmed until
+  someone compares it with the program.
+
 ## Document members (paint-net-00 builds these)
 Every method here is one undo step, except `MarkSaved`, `Render` and the copies.
 ```csharp
@@ -54,6 +60,11 @@ void Paste(Surface pixels, int x, int y)         // into the active layer, selec
 - `CanUndo`, `CanRedo` and the `Changed` event drive the History panel.
 - `Undo` during an unfinished edit only cancels that edit. A second `BeginEdit`
   also cancels the first. `Commit` after a cancel does nothing.
+- After a commit or cancel, `Touch` and `Target` throw
+  `InvalidOperationException`, so a stale tool cannot change pixels unseen.
+  The app calls `ITool.Cancel` before `History.Undo` or any other command.
+- `CanUndo` is also true while an edit is unfinished, and `Changed` fires when an
+  edit begins or ends.
 - A commit that touched nothing adds no entry.
 
 ## Tools (paint-net-88 builds these)
@@ -71,8 +82,15 @@ Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the docu
 
 The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
 another command, and `Nudge` for arrow keys. Undo during a stroke or live edit
-calls `Cancel`. Handles for the move tools need an overlay contract, which the
-coordinator adds before Task 5 starts.
+calls `Cancel`.
+
+`ITool.Overlay` gives the outline and drag handles in image pixels. The app reads
+it after every call to the tool and after `SettingsChanged`, and draws it at a
+fixed screen size. The tool does the hit testing, with a radius based on
+`ToolContext.ImagePixelsPerScreenPixel`.
+
+Selection tools show the shape being dragged through `Overlay` and call
+`Document.Select` once, on pointer up: it takes about 64 ms on 4000x3000.
 
 ## Milestones
 Every `?` in `docs/parity.md` is confirmed at the proposed number. The three
