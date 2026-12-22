@@ -24,6 +24,7 @@ public static class AdjustmentCatalog
             }),
         Curves.Create(),
         Exposure.Create(),
+        HighlightsShadows.Create(),
         HueSaturation.Create(),
         InvertAlpha.Create(),
         new SliderAdjustment("invert-colors", "Invert colors", [],
