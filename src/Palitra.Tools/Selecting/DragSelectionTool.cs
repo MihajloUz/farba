@@ -7,6 +7,7 @@ public abstract class DragSelectionTool : ITool
 {
     private Document? _document;
     private CombineMode _mode;
+    private double _lastX, _lastY;
 
     private protected DragSelectionTool(ToolContext context) => Context = context;
 
@@ -18,24 +19,31 @@ public abstract class DragSelectionTool : ITool
     private protected abstract void Start(ToolInput input);
     private protected abstract void Extend(ToolInput input);
     private protected abstract IReadOnlyList<(double X, double Y)> Outline();
+    /// <summary>Moves the whole shape, by whole pixels.</summary>
+    private protected abstract void Shift(double dx, double dy);
 
     public void PointerDown(ToolInput input)
     {
         if (_document is not null) return;
         _document = Context.Document;
         _mode = ModeFor(input);
+        (_lastX, _lastY) = (Math.Round(input.X), Math.Round(input.Y));
         Start(input);
     }
 
     public void PointerMove(ToolInput input)
     {
-        if (_document is not null) Extend(input);
+        if (_document is null) return;
+        double x = Math.Round(input.X), y = Math.Round(input.Y);
+        if (input.BothButtons) Shift(x - _lastX, y - _lastY);
+        else Extend(input);
+        (_lastX, _lastY) = (x, y);
     }
 
     public void PointerUp(ToolInput input)
     {
         if (_document is null) return;
-        Extend(input);
+        PointerMove(input);
         Finish();
     }
 
