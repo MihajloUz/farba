@@ -112,4 +112,49 @@ public class RecolorToolTests
 
         Assert.Equal(0, _canvas.Edits);
     }
+
+    // A fully transparent pixel may still store a color, which nobody can see.
+    [Theory]
+    [InlineData(RecolorSampling.FirstClick)]
+    [InlineData(RecolorSampling.SecondaryColor)]
+    public void Transparent_pixels_take_the_new_color_whatever_they_hide(RecolorSampling sampling)
+    {
+        _canvas.Context.RecolorSampling = sampling;
+        _canvas.Context.Primary = Red;
+        _canvas.Context.Secondary = default;
+        for (int y = 0; y < 10; y++)
+            for (int x = 0; x < 20; x++)
+                _canvas.Surface[x, y] = x < 10 ? default : new Bgra(255, 255, 255, 0);
+
+        Click(5);
+
+        Assert.Equal(Red, _canvas.Surface[5, 5]);
+        Assert.Equal(Red, _canvas.Surface[15, 5]);
+    }
+
+    [Fact]
+    public void Nearly_transparent_pixels_matched_as_transparent_take_the_new_color()
+    {
+        _canvas.Context.Primary = Red;
+        for (int y = 0; y < 10; y++)
+            for (int x = 0; x < 20; x++)
+                _canvas.Surface[x, y] = x < 10 ? default : new Bgra(255, 255, 255, 10);
+
+        Click(5);
+
+        Assert.Equal(new Bgra(0, 0, 255, 255), _canvas.Surface[5, 5]);
+        Assert.Equal(new Bgra(0, 0, 255, 255), _canvas.Surface[15, 5]);
+    }
+
+    [Fact]
+    public void Partly_transparent_pixels_of_a_visible_color_keep_their_differences()
+    {
+        _canvas.Context.Primary = Green;
+        _canvas.Context.Tolerance = 60;
+        _canvas.Surface[15, 5] = LighterBlue with { A = 200 };
+
+        Click(5);
+
+        Assert.Equal(new Bgra(50, 190, 50, 200), _canvas.Surface[15, 5]);
+    }
 }
