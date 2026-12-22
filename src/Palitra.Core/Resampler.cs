@@ -13,6 +13,11 @@ internal static class Resampler
             return result;
         }
 
+        // The buffer between the passes is new width by old height. When the other order
+        // would be smaller, work on the transposed image.
+        if ((long)width * source.Height > (long)height * source.Width)
+            return Transpose(Resize(Transpose(source), height, width, mode));
+
         // Two filter passes, across then down. Shrinking widens the filter. Colors are weighted by
         // alpha so that invisible pixels do not tint their neighbours.
         var across = Weights(source.Width, width, mode);
@@ -57,6 +62,15 @@ internal static class Resampler
             }
         });
 
+        return result;
+    }
+
+    private static Surface Transpose(Surface source)
+    {
+        var result = new Surface(source.Height, source.Width);
+        for (int y = 0; y < source.Height; y++)
+            for (int x = 0; x < source.Width; x++)
+                result[y, x] = source[x, y];
         return result;
     }
 
