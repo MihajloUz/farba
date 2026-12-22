@@ -71,8 +71,10 @@ sealed class ImageFormatException : Exception
 - JPEG and BMP have no transparency: the image is blended over white. BMP is
   written as 24-bit.
 - `Quality` is 1 to 100, for JPEG and lossy WebP. Other values throw
-  `ArgumentOutOfRangeException` when set. `Lossless` applies to WebP.
-- A save that fails leaves the old file unchanged.
+  `ArgumentOutOfRangeException` when set. `Lossless` applies to WebP; it drops the
+  color of fully transparent pixels.
+- A save that fails leaves the old file unchanged. A read-only file is not
+  replaced: `Save` throws `UnauthorizedAccessException`.
 - `ImageFormatException`: unreadable content, an unsupported extension, or an
   image too large for the format. Its message is meant for the user.
 - Missing files, full disks and permissions stay `IOException` or
@@ -113,6 +115,13 @@ Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the docu
 The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
 another command, and `Nudge` for arrow keys. Undo during a stroke or live edit
 calls `Cancel`.
+
+`ToolContext.MoveResampling` (`Nearest`, `Bilinear`, `Bicubic`; default
+`Bilinear`) sets how the move tools resample. A live move reapplies when it
+changes.
+
+`ITool.Angle` is the live edit's clockwise rotation in degrees, or null when
+there is nothing to show. The app puts it in the status bar.
 
 `ITool.Overlay` gives the outline and drag handles in image pixels. The app reads
 it after every call to the tool and after `SettingsChanged`, and draws it at a

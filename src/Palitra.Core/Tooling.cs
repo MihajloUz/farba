@@ -90,6 +90,9 @@ public interface ITool
 
     /// <summary>Current outline and handles, or null for none. Read after every call to the tool.</summary>
     ToolOverlay? Overlay => null;
+
+    /// <summary>Rotation of the live edit in degrees, clockwise, or null when there is none to show.</summary>
+    double? Angle => null;
 }
 
 /// <summary>
@@ -131,6 +134,7 @@ public sealed class ToolContext(Document document)
     private AfterPick _afterPick;
     private CombineMode _combineMode;
     private bool _selectionAntialias = true;
+    private Resampling _moveResampling = Resampling.Bilinear;
     private RectangleSizing _rectangleSizing;
     private double _rectangleWidth = 1;
     private double _rectangleHeight = 1;
@@ -217,6 +221,8 @@ public sealed class ToolContext(Document document)
     public GradientRepeat GradientRepeat { get => _gradientRepeat; set => Set(ref _gradientRepeat, value, SettingsChanged); }
     public GradientChannel GradientChannel { get => _gradientChannel; set => Set(ref _gradientChannel, value, SettingsChanged); }
     public RecolorSampling RecolorSampling { get => _recolorSampling; set => Set(ref _recolorSampling, value, SettingsChanged); }
+    /// <summary>How the move tools resample scaled and rotated content.</summary>
+    public Resampling MoveResampling { get => _moveResampling; set => Set(ref _moveResampling, value, SettingsChanged); }
 
     private static void Set<T>(ref T field, T value, Action? changed)
     {
