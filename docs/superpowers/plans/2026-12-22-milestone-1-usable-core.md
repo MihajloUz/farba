@@ -17,6 +17,7 @@
 - Pixels are 32-bit BGRA with straight (not premultiplied) alpha.
 - Every image change is undoable; history stores only changed regions.
 - Test first in Core, IO and Tools. UI tasks need a real screenshot.
+- Prose (app text, errors, comments, docs, commits, reports) follows the unslop skill: plain words, concrete facts, no filler or hype.
 - Commits: no AI attribution, no `--no-verify`. One worktree and branch per agent. Only the coordinator merges to master.
 
 ## Review Focus
@@ -27,6 +28,7 @@
 - Undo during an unfinished stroke: cancels the stroke, history intact (Tasks 2, 4).
 
 ## Shared contracts (Task 1, namespace Palitra.Core)
+Starting point only. `docs/contracts.md` and the code take precedence.
 ```csharp
 readonly record struct Bgra(byte B, byte G, byte R, byte A);
 readonly record struct RectI(int X, int Y, int Width, int Height); // Intersect, Union, IsEmpty
