@@ -11,11 +11,33 @@ internal static class Tip
 {
     private const int BandHeight = 64;
 
-    public static void Sweep(
-        IEditTransaction edit, StrokeBuffer buffer, ToolContext context,
-        double x0, double y0, double x1, double y1)
+    /// <summary>Paints from one stroke point to the next, sized by pressure if that is on.</summary>
+    public static void Stroke(
+        IEditTransaction edit, StrokeBuffer buffer, ToolContext context, StrokePoint from, StrokePoint to)
     {
-        double radius = Math.Max(context.BrushSize, 1) / 2;
+        if (!context.PressureChangesSize)
+        {
+            Sweep(edit, buffer, context, from.X, from.Y, to.X, to.Y, context.BrushSize);
+            return;
+        }
+
+        double Size(StrokePoint p) => context.BrushSize * Math.Clamp(p.Pressure, 0, 1);
+        // Pieces of one size each, so the width never jumps by more than about a pixel.
+        int pieces = (int)Math.Clamp(Math.Ceiling(Math.Abs(Size(to) - Size(from))), 1, 64);
+        var previous = from;
+        for (int i = 1; i <= pieces; i++)
+        {
+            var next = from.Toward(to, (double)i / pieces);
+            Sweep(edit, buffer, context, previous.X, previous.Y, next.X, next.Y, Size(previous.Toward(next, 0.5)));
+            previous = next;
+        }
+    }
+
+    private static void Sweep(
+        IEditTransaction edit, StrokeBuffer buffer, ToolContext context,
+        double x0, double y0, double x1, double y1, double size)
+    {
+        double radius = Math.Max(size, 1) / 2;
         bool square = context.BrushTip == BrushTip.Square;
         // A smaller hard round tip could pass between pixel centers and leave holes.
         if (!context.Antialias && !square) radius = Math.Max(radius, 0.7072);

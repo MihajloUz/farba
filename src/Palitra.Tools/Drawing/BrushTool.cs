@@ -15,23 +15,24 @@ public sealed class BrushTool(ToolContext context) : StrokeTool(context)
 
     private double _untilStamp;
 
+    private protected override bool CanSmooth => true;
+
     private protected override void Segment(
-        IEditTransaction edit, StrokeBuffer buffer, double x0, double y0, double x1, double y1)
+        IEditTransaction edit, StrokeBuffer buffer, StrokePoint from, StrokePoint to)
     {
         if (Context.Spacing <= Continuous)
         {
-            Tip.Sweep(edit, buffer, Context, x0, y0, x1, y1);
+            Tip.Stroke(edit, buffer, Context, from, to);
             return;
         }
         double step = Math.Max(1, Context.Spacing * Context.BrushSize);
-        double length = Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        double length = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Y - from.Y) * (to.Y - from.Y));
         if (IsStart) _untilStamp = 0;
         else if (length == 0) return;
         for (; _untilStamp <= length; _untilStamp += step)
         {
-            double t = length == 0 ? 0 : _untilStamp / length;
-            double x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-            Tip.Sweep(edit, buffer, Context, x, y, x, y);
+            var at = from.Toward(to, length == 0 ? 0 : _untilStamp / length);
+            Tip.Stroke(edit, buffer, Context, at, at);
         }
         _untilStamp -= length;
     }

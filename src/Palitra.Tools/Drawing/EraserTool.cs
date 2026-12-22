@@ -20,7 +20,9 @@ public sealed class EraserTool(ToolContext context) : StrokeTool(context)
         };
     }
 
+    private protected override bool CanSmooth => true;
+
     private protected override void Segment(
-        IEditTransaction edit, StrokeBuffer buffer, double x0, double y0, double x1, double y1) =>
-        Tip.Sweep(edit, buffer, Context, x0, y0, x1, y1);
+        IEditTransaction edit, StrokeBuffer buffer, StrokePoint from, StrokePoint to) =>
+        Tip.Stroke(edit, buffer, Context, from, to);
 }

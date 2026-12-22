@@ -12,6 +12,7 @@ public class BrushToolTests
         c.Context.BrushSize = size;
         c.Context.Hardness = hardness;
         c.Context.Antialias = antialias;
+        c.Context.SmoothPath = false; // these tests check the exact path
         return new BrushTool(c.Context);
     }
 
