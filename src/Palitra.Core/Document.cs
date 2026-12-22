@@ -31,13 +31,6 @@ public interface IHistoryEntry
     void Redo(Document document);
 }
 
-public sealed class History
-{
-    public IReadOnlyList<IHistoryEntry> Entries { get; } = new List<IHistoryEntry>();
-    public void Undo() => throw new NotImplementedException("Plan task 2");
-    public void Redo() => throw new NotImplementedException("Plan task 2");
-}
-
 /// <summary>Disposing without <see cref="Commit"/> restores the pixels.</summary>
 public interface IEditTransaction : IDisposable
 {
@@ -47,15 +40,27 @@ public interface IEditTransaction : IDisposable
     void Commit();
 }
 
-public sealed class Document
+public sealed partial class Document
 {
     private readonly List<Layer> _layers;
+    private EditTransaction? _pending;
 
     public Document(int width, int height)
+        : this(width, height, [new Layer("Background", new Surface(width, height))])
     {
+    }
+
+    /// <summary>Builds a document from existing layers, for example when loading a file.</summary>
+    public Document(int width, int height, IEnumerable<Layer> layers)
+    {
+        _layers = [.. layers];
+        if (_layers.Count == 0)
+            throw new ArgumentException("A document needs at least one layer.", nameof(layers));
+        if (_layers.Any(l => l.Surface.Width != width || l.Surface.Height != height))
+            throw new ArgumentException("Every layer must be the size of the document.", nameof(layers));
         Width = width;
         Height = height;
-        _layers = [new Layer("Background", new Surface(width, height))];
+        History = new History(this);
     }
 
     public int Width { get; internal set; }
@@ -63,16 +68,37 @@ public sealed class Document
     public IReadOnlyList<Layer> Layers => _layers;
     public int ActiveLayerIndex { get; set; }
     public Selection Selection { get; } = new();
-    public History History { get; } = new();
-    public bool IsDirty { get; internal set; }
+    public History History { get; }
+    public bool IsDirty => History.IsDirty;
+
+    /// <summary>
+    /// Pixels in this area changed or are about to. It can be raised before the write,
+    /// so listeners should mark the area and redraw later.
+    /// </summary>
     public event Action<RectI>? Invalidated;
 
-    public IEditTransaction BeginEdit(string name) => throw new NotImplementedException("Plan task 2");
-    internal void Invalidate(RectI area) => Invalidated?.Invoke(area);
-}
+    /// <summary>Call after the document has been written to disk.</summary>
+    public void MarkSaved() => History.MarkSaved();
 
-public static class Compositor
-{
-    public static void Render(Document document, RectI area, Surface target) =>
-        throw new NotImplementedException("Plan task 2");
+    /// <summary>Edits the active layer. An unfinished earlier edit is cancelled.</summary>
+    public IEditTransaction BeginEdit(string name)
+    {
+        CancelPendingEdit();
+        return _pending = new EditTransaction(this, _layers[ActiveLayerIndex], name);
+    }
+
+    internal bool CancelPendingEdit()
+    {
+        if (_pending is null) return false;
+        _pending.Dispose();
+        return true;
+    }
+
+    internal void EditEnded(EditTransaction edit)
+    {
+        if (_pending == edit) _pending = null;
+    }
+
+    internal RectI CanvasBounds => new(0, 0, Width, Height);
+    internal void Invalidate(RectI area) => Invalidated?.Invoke(area);
 }
