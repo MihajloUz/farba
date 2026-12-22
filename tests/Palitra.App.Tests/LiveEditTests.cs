@@ -29,6 +29,7 @@ public class LiveEditTests
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
         "tools.list", "help.about",
+        "shape.next", "shape.previous", "line.startCap", "line.dash", "line.endCap",
     ];
 
     [Fact]

@@ -20,6 +20,11 @@ public static class ToolCatalog
         new("eraser", "Eraser", 'E', "Drag to erase."),
         new("pencil", "Pencil", 'P', "Draw one pixel lines."),
         new("color-picker", "Color picker", 'K', "Click to take a color. Ctrl reads all layers."),
+        new("gradient", "Gradient", 'G', "Drag from the first color to the second. Right drag swaps them."),
+        new("clone-stamp", "Clone stamp", 'L', "Ctrl+click the spot to copy from, then paint."),
+        new("recolor", "Recolor", 'R', "Paint over a color to change it. The right button uses the secondary color."),
+        new("line", "Line or curve", 'O', "Drag a line, then drag its four points to bend it. , . / change caps and dash."),
+        new("shapes", "Shapes", 'O', "Drag to draw a shape. A picks the next one. Right drag rotates."),
     ];
 
     public static ToolInfo Get(string id) => All.First(t => t.Id == id);

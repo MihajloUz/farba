@@ -27,6 +27,7 @@ public sealed partial class MainWindow
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
         "tools.list", "help.about",
+        "shape.next", "shape.previous", "line.startCap", "line.dash", "line.endCap",
     ];
 
     private static KeyGesture G(K key, M modifiers = M.None) => new(key, modifiers);
@@ -128,6 +129,12 @@ public sealed partial class MainWindow
         Look("brush.larger", "Wider brush", () => Widen(1), G(K.OemCloseBrackets));
         Look("brush.smaller5", "Narrower brush by 5", () => Widen(-5), G(K.OemOpenBrackets, C));
         Look("brush.larger5", "Wider brush by 5", () => Widen(5), G(K.OemCloseBrackets, C));
+        Look("shape.next", "Next shape", () => StepShape(1), G(K.A));
+        Look("shape.previous", "Previous shape", () => StepShape(-1), G(K.A, S));
+        Look("line.startCap", "Next start cap", () => StepLine("line", () => Context.StartCap = After(Context.StartCap)), G(K.OemComma));
+        Look("line.dash", "Next dash style", () =>
+            StepLine(ToolId == "shapes" ? "shapes" : "line", () => Context.LineDash = After(Context.LineDash)), G(K.OemPeriod));
+        Look("line.endCap", "Next end cap", () => StepLine("line", () => Context.EndCap = After(Context.EndCap)), G(K.OemQuestion));
         Look("tools.list", "Tool list", () => _toolList.IsDropDownOpen = true, G(K.T, A));
 
         Edit("tab.next", "Next image", () => SwitchBy(1), G(K.Tab, C), G(K.PageDown, C));
@@ -163,6 +170,27 @@ public sealed partial class MainWindow
     private void Widen(int by)
     {
         Context.BrushSize = Math.Clamp(Context.BrushSize + by, 1, 2000);
+        RefreshOptions();
+    }
+
+    private static T After<T>(T value, int by = 1) where T : struct, Enum
+    {
+        var all = Enum.GetValues<T>();
+        return all[(Array.IndexOf(all, value) + by + all.Length) % all.Length];
+    }
+
+    private void StepShape(int by)
+    {
+        if (ToolId != "shapes") return;
+        Context.ShapeKind = After(Context.ShapeKind, by);
+        RefreshOptions();
+    }
+
+    /// <summary>The keys of one tool do nothing while another is active.</summary>
+    private void StepLine(string tool, Action change)
+    {
+        if (ToolId != tool) return;
+        change();
         RefreshOptions();
     }
 

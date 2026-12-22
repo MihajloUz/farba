@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Palitra.Core;
 
@@ -11,14 +12,45 @@ internal static class ToolOptions
     public static IEnumerable<Control> For(string tool, ToolContext c, Action rebuild)
     {
         bool painting = tool is "brush" or "eraser";
+        // Tools that paint with the brush tip.
+        bool tipped = painting || tool is "clone-stamp" or "recolor";
         bool selecting = tool is "select-rectangle" or "select-ellipse" or "select-lasso" or "magic-wand";
         bool matching = tool is "fill" or "magic-wand";
 
-        if (painting)
+        if (tool == "shapes")
+        {
+            yield return Labeled("Shape", Words(Enum.GetValues<ShapeKind>(), c.ShapeKind, v =>
+            {
+                c.ShapeKind = v;
+                rebuild();
+            }));
+            yield return Labeled("Style", Words(Enum.GetValues<ShapeStyle>(), c.ShapeStyle, v => c.ShapeStyle = v));
+        }
+        if (tool is "shapes" or "line")
+        {
+            yield return Labeled("Width", Number(c.BrushSize, 1, 2000, 1, v => c.BrushSize = v));
+            yield return Labeled("Dash", Words(Enum.GetValues<LineDash>(), c.LineDash, v => c.LineDash = v));
+        }
+        if (tool == "shapes" && c.ShapeKind == ShapeKind.RoundedRectangle)
+            yield return Labeled("Corner radius", Number(c.CornerRadius, 0, 1000, 5, v => c.CornerRadius = v));
+        if (tool == "line")
+        {
+            yield return Labeled("Curve", Words(Enum.GetValues<CurveType>(), c.CurveType, v => c.CurveType = v));
+            yield return Labeled("Start cap", Words(Enum.GetValues<LineCap>(), c.StartCap, v => c.StartCap = v));
+            yield return Labeled("End cap", Words(Enum.GetValues<LineCap>(), c.EndCap, v => c.EndCap = v));
+        }
+        if (tool == "gradient")
+        {
+            yield return Labeled("Shape", Words(Enum.GetValues<GradientShape>(), c.GradientShape, v => c.GradientShape = v));
+            yield return Labeled("Repeat", Words(Enum.GetValues<GradientRepeat>(), c.GradientRepeat, v => c.GradientRepeat = v));
+            yield return Labeled("Channel", Words(Enum.GetValues<GradientChannel>(), c.GradientChannel, v => c.GradientChannel = v));
+        }
+        if (tipped)
         {
             yield return Labeled("Width", Number(c.BrushSize, 1, 2000, 1, v => c.BrushSize = v));
             yield return Labeled("Hardness %", Number(c.Hardness * 100, 0, 100, 5, v => c.Hardness = v / 100));
-            yield return Labeled("Spacing %", Number(c.Spacing * 100, 1, 500, 5, v => c.Spacing = v / 100));
+            if (painting)
+                yield return Labeled("Spacing %", Number(c.Spacing * 100, 1, 500, 5, v => c.Spacing = v / 100));
             yield return Labeled("Tip", Choice(Enum.GetValues<BrushTip>(), c.BrushTip, v => c.BrushTip = v));
             yield return Check("Smooth path", c.SmoothPath, v => c.SmoothPath = v);
             yield return Check("Pen pressure", c.PressureChangesSize, v => c.PressureChangesSize = v);
@@ -56,9 +88,15 @@ internal static class ToolOptions
             yield return Labeled("Size", Choice([1, 3, 5, 11, 31, 51], c.PickerSampleSize, v => c.PickerSampleSize = v));
             yield return Labeled("After picking", Choice(Enum.GetValues<AfterPick>(), c.AfterPick, v => c.AfterPick = v));
         }
-        if (painting || tool == "fill")
+        if (tool == "recolor")
+        {
+            yield return Labeled("Tolerance %", Number(c.Tolerance, 0, 100, 5, v => c.Tolerance = (int)v));
+            yield return Labeled("Alpha", Choice(Enum.GetValues<ToleranceAlpha>(), c.ToleranceAlpha, v => c.ToleranceAlpha = v));
+            yield return Labeled("Sampling", Words(Enum.GetValues<RecolorSampling>(), c.RecolorSampling, v => c.RecolorSampling = v));
+        }
+        if (tipped || tool is "fill" or "shapes" or "line")
             yield return Check("Antialias", c.Antialias, v => c.Antialias = v);
-        if (tool is "brush" or "pencil" or "fill")
+        if (tool is "brush" or "pencil" or "fill" or "shapes" or "line" or "gradient" or "clone-stamp")
         {
             object[] modes = ["Overwrite", .. Enum.GetValues<BlendMode>().Cast<object>()];
             yield return Labeled("Blend", Choice(modes, c.Overwrite ? "Overwrite" : c.BlendMode, v =>
@@ -85,6 +123,17 @@ internal static class ToolOptions
         box.ValueChanged += (_, e) => { if (e.NewValue is { } v) set((double)v); };
         return box;
     }
+
+    /// <summary>A choice that shows names like FivePointStar as "Five point star".</summary>
+    private static ComboBox Words<T>(IReadOnlyList<T> items, T selected, Action<T> set) where T : struct, Enum
+    {
+        var box = Choice(items, selected, set);
+        box.ItemTemplate = new FuncDataTemplate<T>((value, _) => new TextBlock { Text = Spaced(value.ToString()) });
+        return box;
+    }
+
+    private static string Spaced(string name) => string.Concat(name.Select((letter, at) =>
+        at > 0 && char.IsUpper(letter) ? " " + char.ToLowerInvariant(letter) : letter.ToString()));
 
     private static ComboBox Choice<T>(IReadOnlyList<T> items, T selected, Action<T> set)
     {

@@ -47,6 +47,9 @@ public class ShortcutTests
         { Key.Home, S, "scroll.topLeft" }, { Key.End, S, "scroll.bottomRight" },
         { Key.Home, C, "scroll.centerTopLeft" }, { Key.End, C, "scroll.centerBottomRight" },
         { Key.Back, S, "edit.fillSecondary" }, { Key.T, A, "tools.list" }, { Key.Escape, M.None, "tool.finish" },
+        { Key.A, M.None, "shape.next" }, { Key.A, S, "shape.previous" },
+        { Key.OemComma, M.None, "line.startCap" }, { Key.OemPeriod, M.None, "line.dash" },
+        { Key.OemQuestion, M.None, "line.endCap" },
     };
 
     [Theory]
@@ -67,6 +70,8 @@ public class ShortcutTests
         { Key.K, M.None, ["color-picker"] }, { Key.F, M.None, ["fill"] },
         { Key.M, S, ["move-selection", "move-pixels"] },
         { Key.Z, M.None, ["zoom"] }, { Key.H, M.None, ["pan"] },
+        { Key.G, M.None, ["gradient"] }, { Key.L, M.None, ["clone-stamp"] }, { Key.R, M.None, ["recolor"] },
+        { Key.O, M.None, ["line", "shapes", "line"] }, { Key.O, S, ["shapes", "line"] },
     };
 
     [Theory]
