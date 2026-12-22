@@ -35,7 +35,16 @@ public sealed partial class MainWindow
     {
         var clipboard = await _clipboard.Get();
         var size = await _dialogs.AskSize("New image", clipboard?.Width ?? 800, clipboard?.Height ?? 600);
-        if (size is { } s) AddTab(Blank(s.Width, s.Height), null);
+        if (size is { } s && await Allowed(s.Width, s.Height)) AddTab(Blank(s.Width, s.Height), null);
+    }
+
+    private async Task<bool> Allowed(int width, int height)
+    {
+        if (Document.IsValidSize(width, height)) return true;
+        await _dialogs.ShowError(
+            $"{width} × {height} is too large. An image can be up to {Document.MaxDimension} pixels on a side "
+            + $"and {Document.MaxPixels / 1_000_000} million pixels in total.");
+        return false;
     }
 
     private async Task OpenPicked()
@@ -58,20 +67,25 @@ public sealed partial class MainWindow
         Remember(AddTab(document, System.IO.Path.GetFullPath(path)));
     }
 
-    /// <summary>Returns false if the image was not written.</summary>
+    /// <summary>Returns false if nothing was written.</summary>
     /// <param name="path">Null asks for one.</param>
-    private async Task<bool> TrySave(ImageTab tab, string? path)
+    /// <param name="suggested">The name the picker starts with.</param>
+    /// <param name="offer">Whether to offer another format after a save that left something out.</param>
+    private async Task<bool> TrySave(ImageTab tab, string? path, string? suggested = null, bool offer = true)
     {
-        var suggested = SuggestedName(tab);
+        suggested ??= SuggestedName(tab);
+        var asked = false;
         while (true)
         {
             path ??= await _dialogs.PickSave(suggested);
             if (path is null) return false;
 
             var extension = System.IO.Path.GetExtension(path).ToLowerInvariant();
-            if (tab.Document.Layers.Count == 1 || extension == ".palitra") break;
+            // Once someone has agreed to flatten into a file, Ctrl+S does not ask again.
+            if (tab.Document.Layers.Count == 1 || extension == ".palitra" || tab.Loss?.Path == path) break;
             var choice = await _dialogs.AskFlatten(System.IO.Path.GetFileName(path));
             if (choice == FlatChoice.Cancel) return false;
+            asked = true;
             if (choice == FlatChoice.Flatten) break;
             suggested = System.IO.Path.GetFileNameWithoutExtension(path) + ".palitra";
             path = null;
@@ -86,26 +100,46 @@ public sealed partial class MainWindow
         }
         options ??= new SaveOptions();
 
+        SaveResult result;
         try
         {
-            await Blocking(async () =>
-            {
-                await _backend.Save(tab.Document, path, options);
-                return true;
-            });
+            result = await Blocking(() => _backend.Save(tab.Document, path, options));
         }
         catch (Exception e)
         {
             await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {e.Message}");
             // A file that may not be written can still be saved somewhere else.
-            return e is UnauthorizedAccessException && await TrySave(tab, null);
+            return e is UnauthorizedAccessException && await TrySave(tab, null, offer: offer);
         }
-        tab.Unsaved = false;
+
+        var told = tab.Loss?.Path == path;
         tab.Path = path;
         tab.SaveOptions = options;
         tab.Name = System.IO.Path.GetFileName(path);
+        tab.Loss = result == SaveResult.Complete ? null : (result, path, tab.Step);
+        if (result == SaveResult.Complete) tab.Unsaved = false;
         Remember(tab);
+
+        if (result != SaveResult.Complete && offer && !asked && !told)
+        {
+            string[] formats = result == SaveResult.TransparencyLost && tab.Document.Layers.Count == 1
+                ? [".png", ".palitra"]
+                : [".palitra"];
+            var message = $"{tab.Name} was written. {LossNote(tab)}";
+            if (await _dialogs.OfferKeeping(message, formats) is { } format)
+                await TrySave(tab, null, System.IO.Path.GetFileNameWithoutExtension(tab.Name) + format);
+        }
         return true;
+    }
+
+    /// <summary>What the file lacks, if the picture has not changed since it was written.</summary>
+    private static string? LossNote(ImageTab tab)
+    {
+        if (tab.Loss is not { } loss || !ReferenceEquals(loss.Step, tab.Step)) return null;
+        var file = System.IO.Path.GetFileName(loss.Path);
+        return loss.Result == SaveResult.LayersLost
+            ? $"The layers are not in {file}."
+            : $"The see-through areas are white in {file}.";
     }
 
     private static string SuggestedName(ImageTab tab) =>
@@ -152,14 +186,24 @@ public sealed partial class MainWindow
     /// <summary>Returns true if the tab's work is saved or the user chose to drop it.</summary>
     private async Task<bool> MayClose(ImageTab tab)
     {
-        if (!tab.IsDirty) return true;
-        Show(tab);
-        return await _dialogs.AskUnsaved(tab.Name) switch
+        // Asks again after a save that left something out, so nothing is dropped unsaid.
+        while (tab.IsDirty)
         {
-            CloseChoice.Save => await TrySave(tab, tab.Path),
-            CloseChoice.Discard => true,
-            _ => false,
-        };
+            Show(tab);
+            var note = LossNote(tab);
+            switch (await _dialogs.AskUnsaved(tab.Name, note))
+            {
+                case CloseChoice.Discard:
+                    return true;
+                case CloseChoice.Cancel:
+                    return false;
+            }
+            var saved = note is null
+                ? await TrySave(tab, tab.Path, offer: false)
+                : await TrySave(tab, null, SuggestedName(tab), offer: false);
+            if (!saved) return false;
+        }
+        return true;
     }
 
     private async Task CloseTab(ImageTab tab)
@@ -263,14 +307,15 @@ public sealed partial class MainWindow
     private async Task ResizeImage()
     {
         var document = ActiveDocument;
-        if (await _dialogs.AskResize(document.Width, document.Height) is { } r)
+        if (await _dialogs.AskResize(document.Width, document.Height) is { } r && await Allowed(r.Width, r.Height))
             await Busy(() => document.Resize(r.Width, r.Height, r.Mode));
     }
 
     private async Task ResizeCanvas()
     {
         var document = ActiveDocument;
-        if (await _dialogs.AskCanvas(document.Width, document.Height) is not { } c) return;
+        if (await _dialogs.AskCanvas(document.Width, document.Height) is not { } c
+            || !await Allowed(c.Width, c.Height)) return;
         var fill = c.Fill switch
         {
             CanvasFill.Primary => Context.Primary,

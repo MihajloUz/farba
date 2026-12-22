@@ -66,14 +66,18 @@ internal sealed class FakeBackend : IBackend
     public Task<Document> Load(string path) =>
         LoadError is null ? Task.FromResult(new Document(4, 4)) : Task.FromException<Document>(LoadError);
 
-    public async Task Save(Document d, string path, SaveOptions options)
+    public Func<string, SaveResult> Result { get; set; } = _ => SaveResult.Complete;
+
+    public async Task<SaveResult> Save(Document d, string path, SaveOptions options)
     {
         if (SaveError is not null) throw SaveError;
         if (path == ReadOnly) throw new UnauthorizedAccessException("The file is read-only.");
         if (Gate is not null) await Gate.Task;
         Saved.Add(path);
         Options.Add(options);
-        d.MarkSaved();
+        var result = Result(path);
+        if (result == SaveResult.Complete) d.MarkSaved();
+        return result;
     }
 
     public ITool? CreateTool(string id, ToolContext context) => Tool ?? new IdleTool(id);
@@ -96,7 +100,22 @@ internal sealed class FakeDialogs : IDialogs
     public List<string> Errors { get; } = [];
     public int Prompts { get; private set; }
 
-    public Task<CloseChoice> AskUnsaved(string name) { Prompts++; return Task.FromResult(Choice); }
+    public Queue<CloseChoice> Choices { get; } = new();
+    public List<string> Notes { get; } = [];
+    public Task<CloseChoice> AskUnsaved(string name, string? note)
+    {
+        Prompts++;
+        if (note is not null) Notes.Add(note);
+        return Task.FromResult(Choices.Count > 0 ? Choices.Dequeue() : Choice);
+    }
+    public List<string> Offers { get; } = [];
+    public string? Accept { get; set; }
+    public Task<string?> OfferKeeping(string message, IReadOnlyList<string> formats)
+    {
+        Offers.Add(message);
+        return Task.FromResult(Accept);
+    }
+    public (int Width, int Height)? Size { get; set; }
     public Task<string?> PickOpen() => Task.FromResult(OpenPath);
     /// <summary>Answers for successive pickers; the last one repeats.</summary>
     public Queue<string?> SavePaths { get; } = new();
@@ -115,12 +134,11 @@ internal sealed class FakeDialogs : IDialogs
         QualityPrompts.Add(extension);
         return Task.FromResult<SaveOptions?>(current with { Quality = 80 });
     }
-    public Task<(int Width, int Height)?> AskSize(string title, int width, int height) =>
-        Task.FromResult<(int, int)?>(null);
+    public Task<(int Width, int Height)?> AskSize(string title, int width, int height) => Task.FromResult(Size);
     public Task<(int Width, int Height, Resampling Mode)?> AskResize(int width, int height) =>
-        Task.FromResult<(int, int, Resampling)?>(null);
+        Task.FromResult(Size is { } s ? (s.Width, s.Height, Resampling.Nearest) : ((int, int, Resampling)?)null);
     public Task<(int Width, int Height, Anchor Anchor, CanvasFill Fill)?> AskCanvas(int width, int height) =>
-        Task.FromResult<(int, int, Anchor, CanvasFill)?>(null);
+        Task.FromResult(Size is { } s ? (s.Width, s.Height, Anchor.TopLeft, CanvasFill.White) : ((int, int, Anchor, CanvasFill)?)null);
     public Task<LayerProperties?> AskLayer(LayerProperties current) => Task.FromResult<LayerProperties?>(null);
     public Task ShowError(string message) { Errors.Add(message); return Task.CompletedTask; }
 }

@@ -14,7 +14,10 @@ public enum CanvasFill { Transparent, Primary, Secondary, White, Black }
 
 public interface IDialogs
 {
-    Task<CloseChoice> AskUnsaved(string name);
+    /// <param name="note">Set when the file on disk is missing something, to say what.</param>
+    Task<CloseChoice> AskUnsaved(string name, string? note);
+    /// <summary>Returns the chosen extension, or null to leave the file as it is.</summary>
+    Task<string?> OfferKeeping(string message, IReadOnlyList<string> formats);
     Task<string?> PickOpen();
     Task<string?> PickSave(string suggestedName);
     Task<FlatChoice> AskFlatten(string fileName);
@@ -89,11 +92,16 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
         return await dialog.ShowDialog<T?>(owner());
     }
 
-    public async Task<CloseChoice> AskUnsaved(string name) =>
-        await Ask<CloseChoice?>("Unsaved changes", Text($"Save the changes to {name}?"),
-            ("Save", () => CloseChoice.Save),
+    public async Task<CloseChoice> AskUnsaved(string name, string? note) =>
+        await Ask<CloseChoice?>("Unsaved changes",
+            Text(note is null ? $"Save the changes to {name}?" : $"{note} Save another copy that keeps everything?"),
+            (note is null ? "Save" : "Save copy…", () => CloseChoice.Save),
             ("Don't save", () => CloseChoice.Discard),
             ("Cancel", () => CloseChoice.Cancel)) ?? CloseChoice.Cancel;
+
+    public Task<string?> OfferKeeping(string message, IReadOnlyList<string> formats) =>
+        Ask<string>("The file does not hold everything", Text(message),
+            [.. formats.Select(f => ($"Save a {f} copy…", (Func<string?>)(() => f))), ("Close", () => null)]);
 
     public Task ShowError(string message) => Ask<bool>("Something went wrong", Text(message), ("Close", () => true));
 

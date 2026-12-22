@@ -10,8 +10,8 @@ namespace Palitra.App;
 public interface IBackend
 {
     Task<Document> Load(string path);
-    /// <summary>Writes the file and marks the document clean.</summary>
-    Task Save(Document document, string path, SaveOptions options);
+    /// <summary>Writes the file. Only a complete save marks the document clean.</summary>
+    Task<SaveResult> Save(Document document, string path, SaveOptions options);
     ITool? CreateTool(string id, ToolContext context);
 }
 
@@ -19,7 +19,7 @@ public sealed class Engine : IBackend
 {
     public Task<Document> Load(string path) => Task.Run(() => ImageFile.Load(path));
 
-    public Task Save(Document document, string path, SaveOptions options) =>
+    public Task<SaveResult> Save(Document document, string path, SaveOptions options) =>
         Task.Run(() => ImageFile.Save(document, path, options));
 
     // Ids missing here belong to tools that are not merged yet.

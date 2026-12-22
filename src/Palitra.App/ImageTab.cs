@@ -25,6 +25,10 @@ public sealed class ImageTab
     /// <summary>True for content that never came from a file and was not written yet.</summary>
     public bool Unsaved { get; set; }
     public bool IsDirty => Unsaved || Document.IsDirty;
+
+    /// <summary>The last save that left something out, and the history step it was made at.</summary>
+    public (Palitra.IO.SaveResult Result, string Path, object? Step)? Loss { get; set; }
+    public object? Step => Document.History.Position == 0 ? null : Document.History.Entries[Document.History.Position - 1];
     public bool Placed { get; set; }
     /// <summary>True while the view is still the automatic fit, so it may be fitted again.</summary>
     public bool Fitted { get; set; }
