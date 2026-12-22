@@ -157,6 +157,22 @@ public class MovePixelsToolTests
     }
 
     [Fact]
+    public void A_whole_layer_brought_back_shows_no_selection()
+    {
+        var (d, tool) = Setup(select: false);
+        var before = Snapshot(Layer(d));
+
+        tool.Drag((20, 20), (25, 23));
+        tool.Drag((25, 23), (20, 20));
+
+        Assert.True(tool.HasLiveEdit);
+        Assert.True(d.Selection.IsEmpty);
+        Assert.Equal(before, Snapshot(Layer(d)));
+        tool.Nudge(2, 0);
+        Assert.Equal(new RectI(2, 0, 38, 40), d.Selection.Bounds);
+    }
+
+    [Fact]
     public void Dragging_the_middle_marker_moves_the_rotation_center_and_no_pixels()
     {
         var (d, tool) = Setup();
