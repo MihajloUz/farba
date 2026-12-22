@@ -45,9 +45,9 @@ sealed class ToolContext { Document Document; Bgra Primary, Secondary; double Br
 `Compositor.Render(Document d, RectI area, Surface target) : void`
 
 ### Task 1: Solution and contracts (coordinator)
-**Files:** `Palitra.sln`, `src/Palitra.{Core,IO,Tools,App}/`, `tests/Palitra.{Core,IO,Tools,App}.Tests/`
-- [ ] Create projects and the contracts above, with one passing smoke test per test project.
-- [ ] `dotnet test` passes; commit; create one branch and worktree per agent.
+**Files:** `Palitra.slnx`, `src/Palitra.{Core,IO,Tools,App}/`, `tests/Palitra.{Core,IO,Tools,App}.Tests/`
+- [x] Create projects and the contracts above, with one passing smoke test per test project.
+- [x] `dotnet test` passes; commit; create one branch and worktree per agent.
 
 ### Task 2: Documents, history, compositing (paint-net-00)
 **Files:** `src/Palitra.Core/`, `tests/Palitra.Core.Tests/`

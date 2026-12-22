@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Palitra.Core/Palitra.Core.csproj" />
+    <Project Path="src/Palitra.IO/Palitra.IO.csproj" />
+    <Project Path="src/Palitra.Tools/Palitra.Tools.csproj" />
+    <Project Path="src/Palitra.App/Palitra.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Palitra.Core.Tests/Palitra.Core.Tests.csproj" />
+    <Project Path="tests/Palitra.IO.Tests/Palitra.IO.Tests.csproj" />
+    <Project Path="tests/Palitra.Tools.Tests/Palitra.Tools.Tests.csproj" />
+    <Project Path="tests/Palitra.App.Tests/Palitra.App.Tests.csproj" />
+  </Folder>
+</Solution>
