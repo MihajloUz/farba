@@ -58,16 +58,23 @@ void Paste(Surface pixels, int x, int y)         // into the active layer, selec
 ## Files (`Palitra.IO`)
 ```csharp
 Document ImageFile.Load(string path)
-void ImageFile.Save(Document document, string path, SaveOptions options)
+bool ImageFile.Save(Document document, string path, SaveOptions options)   // true: fully saved
 sealed record SaveOptions { int Quality = 95; bool Lossless = false; }
 sealed class ImageFormatException : Exception
 ```
 - `Load` judges the type by content: PNG, JPEG, BMP, WebP or `.palitra`. It
   applies a JPEG's camera orientation. The result is not dirty.
 - `Save` picks the format from the extension (`.palitra`, `.png`, `.jpg`,
-  `.jpeg`, `.bmp`, `.webp`) and calls `MarkSaved`. Every format except
+  `.jpeg`, `.bmp`, `.webp`). Every format except
   `.palitra` holds the flattened image, so the app asks before saving layers to
   one.
+- `Save` returns true and calls `MarkSaved` only if the file keeps all the
+  document holds: `.palitra` always, the other formats only for a single visible
+  layer at full opacity with Normal blending. Compression loss still counts as
+  saved. On false the document stays dirty, so the app tells the user that layers
+  were not kept.
+- Every format refuses, with `ImageFormatException`, a size that `Load` would
+  reject, and leaves the old file untouched.
 - JPEG and BMP have no transparency: the image is blended over white. BMP is
   written as 24-bit.
 - `Quality` is 1 to 100, for JPEG and lossy WebP. Other values throw
