@@ -33,20 +33,7 @@ internal static class FloodFill
         Surface source, Selection? selection, RectI area, Bgra seed,
         int tolerance, ToleranceAlpha alpha, byte[] mask)
     {
-        // Tolerance is a percentage of the full channel range. Premultiplied comparison makes
-        // fully transparent pixels match each other; straight compares the stored values.
-        // Both sides are scaled by 255.
-        int limit = Math.Clamp(tolerance, 0, 100) * 255 * 255 / 100;
-        bool straight = alpha == ToleranceAlpha.Straight;
-        int seedWeight = straight ? 255 : seed.A;
-        bool Matches(Bgra p)
-        {
-            int weight = straight ? 255 : p.A;
-            return Math.Abs(p.A - seed.A) * 255 <= limit
-                && Math.Abs(p.B * weight - seed.B * seedWeight) <= limit
-                && Math.Abs(p.G * weight - seed.G * seedWeight) <= limit
-                && Math.Abs(p.R * weight - seed.R * seedWeight) <= limit;
-        }
+        var match = new ColorMatch(seed, tolerance, alpha);
 
         Parallel.For(area.Y, area.Y + area.Height, y =>
         {
@@ -62,7 +49,7 @@ internal static class FloodFill
                     run = raw[x..].IndexOfAnyExcept(raw[x]);
                     if (run < 0) run = raw.Length - x;
                 }
-                row.Slice(x, run).Fill(Matches(pixels[x]) ? Match : (byte)0);
+                row.Slice(x, run).Fill(match.Matches(pixels[x]) ? Match : (byte)0);
                 x += run;
             }
             if (selection is null) return;

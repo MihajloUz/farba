@@ -154,6 +154,8 @@ Ids: `shapes`, `line`, `text`, `gradient`, `clone-stamp`, `recolor`.
 - Clone stamp: a press with `Ctrl` sets the source. The offset from it to the next
   stroke then stays until a new source is set. `Overlay` has one `CloneSource` handle.
   The button color's alpha sets the opacity.
+- Recolor: the left button paints the primary color, the right the secondary, over
+  pixels within `Tolerance` of the sampled color. Their differences from it are kept.
 - Arrow keys during a right drag reach the tool as `Nudge` and rotate.
 - `ToolOverlay` adds `OpenOutline`, `Caret` and `Highlights`.
 
