@@ -7,6 +7,7 @@ public static class AdjustmentCatalog
     /// <summary>In menu order.</summary>
     public static IReadOnlyList<IAdjustment> All { get; } =
     [
+        AutoLevel.Create(),
         BlackAndWhite.Create(),
         new SliderAdjustment("brightness-contrast", "Brightness and contrast",
             [
