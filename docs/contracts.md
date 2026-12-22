@@ -1,0 +1,66 @@
+# Shared contracts
+
+Agreed names between Core, IO, Tools and App. Ask the coordinator before
+changing one. `src/Palitra.Core/Tooling.cs` holds the tool types.
+
+## Painting and repainting
+- Call `IEditTransaction.Touch(area)` before writing to `area`. It keeps the old
+  pixels the first time and raises `Document.Invalidated` every time. Repeated
+  calls for the same area must be cheap.
+- Disposing without `Commit` restores the pixels and invalidates the same areas.
+- Documents are used from the UI thread. The app collects invalidated areas and
+  renders on the next frame, never inside the event handler.
+- `Compositor.Render(document, area, target)`: `target` is area-sized. Pixel
+  `(area.X, area.Y)` goes to `target[0, 0]`. It throws `ArgumentException` if
+  `target` is smaller than `area` or `area` leaves the document.
+
+## Document members (paint-net-00 builds these)
+Every method here is one undo step, except `MarkSaved`, `Render` and the copies.
+```csharp
+Document(IReadOnlyList<Layer> layers)            // for loading; all layers same size
+void MarkSaved()                                 // IsDirty becomes false; undoing past this point makes it true
+
+void AddLayer()                                  // transparent, above the active layer, becomes active
+void AddLayer(string name, Surface pixels, int x, int y)  // paste into new layer, import
+void DeleteLayer(int index)                      // InvalidOperationException for the last layer
+void DuplicateLayer(int index)
+void MergeLayerDown(int index)
+void MoveLayer(int from, int to)
+void SetLayerProperties(int index, LayerProperties p)
+void Flatten()
+readonly record struct LayerProperties(string Name, bool Visible, byte Opacity, BlendMode BlendMode);
+
+void CropToSelection()
+void Resize(int width, int height, Resampling mode)       // Nearest, Bilinear, Bicubic
+void ResizeCanvas(int width, int height, Anchor anchor, Bgra fill)  // nine positions, TopLeft..BottomRight
+void Rotate(Rotation rotation)                   // Clockwise90, CounterClockwise90, Half
+void Flip(FlipAxis axis)                         // Horizontal, Vertical; all layers
+void FlipLayer(int index, FlipAxis axis)
+
+void SelectAll()
+void Deselect()
+void InvertSelection()
+void Select(SelectionMask mask, CombineMode mode)
+sealed class SelectionMask { SelectionMask(int width, int height); byte this[int x, int y] { get; set; } }
+
+Surface CopySelection(bool merged)               // selection bounds; whole canvas without a selection
+void EraseSelection(Bgra replacement)            // also deselects
+void FillSelection(Bgra color)
+void Paste(Surface pixels, int x, int y)         // into the active layer, selects the pasted area
+```
+
+## Tools (paint-net-88 builds these)
+Each tool class takes a `ToolContext` in its constructor.
+Ids: `pencil`, `brush`, `eraser`, `fill`, `color-picker`, `select-rectangle`,
+`select-ellipse`, `select-lasso`, `magic-wand`, `move-pixels`, `move-selection`.
+
+Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the document.
+
+The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
+another command, and `Nudge` for arrow keys. Undo during a stroke or live edit
+calls `Cancel`. Handles for the move tools need an overlay contract, which the
+coordinator adds before Task 5 starts.
+
+## Milestones
+Every `?` in `docs/parity.md` is confirmed at the proposed number. The three
+`no` items stay out.
