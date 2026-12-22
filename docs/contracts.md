@@ -61,6 +61,12 @@ Each tool class takes a `ToolContext` in its constructor.
 Ids: `pencil`, `brush`, `eraser`, `fill`, `color-picker`, `select-rectangle`,
 `select-ellipse`, `select-lasso`, `magic-wand`, `move-pixels`, `move-selection`.
 
+`ToolContext.ColorsChanged` and `SettingsChanged` fire on real changes only. A
+tool with a live edit listens to them and reapplies the edit.
+
+Tools blend with `Blending.Blend(bottom, top, mode, opacity)` from Core, the
+same function the compositor uses.
+
 Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the document.
 
 The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
