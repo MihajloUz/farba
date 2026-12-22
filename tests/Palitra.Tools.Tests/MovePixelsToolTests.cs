@@ -10,14 +10,14 @@ public class MovePixelsToolTests
     private static Bgra Color(int x, int y) => new((byte)(x * 7), (byte)(y * 11), (byte)(x + y), 255);
 
     /// <summary>A 40x40 canvas where every pixel differs.</summary>
-    private static (Document, MovePixelsTool) Setup(bool select = true)
+    private static (Document, MovePixelsTool) Setup(bool select = true, Resampling resampling = Resampling.Bilinear)
     {
         var d = new Document(40, 40);
         for (int y = 0; y < 40; y++)
             for (int x = 0; x < 40; x++)
                 d.Layers[0].Surface[x, y] = Color(x, y);
         if (select) d.SelectBox(10, 10, 8, 8);
-        return (d, new MovePixelsTool(new ToolContext(d)));
+        return (d, new MovePixelsTool(new ToolContext(d) { MoveResampling = resampling }));
     }
 
     private static Surface Layer(Document d) => d.Layers[d.ActiveLayerIndex].Surface;
@@ -183,7 +183,7 @@ public class MovePixelsToolTests
     {
         var (d, tool) = Setup();
         tool.Drag((18, 14), (10, 14), secondary: true);
-        Assert.Equal(180, Math.Abs(tool.Angle), 3);
+        Assert.Equal(180, Math.Abs(tool.Angle!.Value), 3);
         for (int y = 0; y < 8; y++)
             for (int x = 0; x < 8; x++)
                 Assert.Equal(Color(17 - x, 17 - y), Layer(d)[10 + x, 10 + y]);
@@ -203,9 +203,8 @@ public class MovePixelsToolTests
     [InlineData(Resampling.Bicubic)]
     public void Each_change_starts_from_the_original_pixels(Resampling resampling)
     {
-        var (steps, stepTool) = Setup();
-        var (direct, directTool) = Setup();
-        stepTool.Resampling = directTool.Resampling = resampling;
+        var (steps, stepTool) = Setup(resampling: resampling);
+        var (direct, directTool) = Setup(resampling: resampling);
 
         // Shrink to a quarter, then grow to double size.
         stepTool.Drag((18, 18), (12, 12));
@@ -251,13 +250,37 @@ public class MovePixelsToolTests
     [Fact]
     public void Changing_the_resampling_redraws_the_live_edit()
     {
-        var (d, tool) = Setup();
+        var (d, _) = Setup();
+        var context = new ToolContext(d);
+        var tool = new MovePixelsTool(context);
         // The right side handle, to one and a half times the width.
         tool.Drag((18, 14), (22, 14));
         var smooth = Snapshot(Layer(d));
-        tool.Resampling = Resampling.Nearest;
+
+        context.MoveResampling = Resampling.Nearest;
+
         Assert.NotEqual(smooth, Snapshot(Layer(d)));
         Assert.True(tool.HasLiveEdit);
+
+        // Once finished, the tool no longer listens.
+        tool.Finish();
+        var finished = Snapshot(Layer(d));
+        context.MoveResampling = Resampling.Bicubic;
+        Assert.Equal(finished, Snapshot(Layer(d)));
+    }
+
+    [Fact]
+    public void The_angle_is_reported_only_during_a_live_edit()
+    {
+        var (_, moveTool) = Setup();
+        ITool tool = moveTool;
+        Assert.Null(tool.Angle);
+        tool.Nudge(1, 0);
+        Assert.Equal(0, tool.Angle);
+        tool.Drag((19, 14), (15, 19), secondary: true);
+        Assert.Equal(90, tool.Angle!.Value, 3);
+        tool.Finish();
+        Assert.Null(tool.Angle);
     }
 
     [Fact]

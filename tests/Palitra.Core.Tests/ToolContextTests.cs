@@ -35,3 +35,18 @@ public class ToolContextTests
         Assert.Equal(0, colors);
     }
 }
+
+public class MoveSettingsTests
+{
+    [Fact]
+    public void Move_resampling_defaults_to_bilinear_and_reports_real_changes()
+    {
+        var context = new ToolContext(new Document(1, 1));
+        int changes = 0;
+        context.SettingsChanged += () => changes++;
+        Assert.Equal(Resampling.Bilinear, context.MoveResampling);
+        context.MoveResampling = Resampling.Bilinear;
+        context.MoveResampling = Resampling.Nearest;
+        Assert.Equal(1, changes);
+    }
+}

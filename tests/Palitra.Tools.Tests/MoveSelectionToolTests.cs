@@ -146,7 +146,7 @@ public class MoveSelectionToolTests
         if (secondary) tool.Drag((50, 40), (40, 50), secondary: true);
         else tool.Drag((68, 40), (40, 68));
 
-        Assert.Equal(90, tool.Angle, 3);
+        Assert.Equal(90, tool.Angle!.Value, 3);
         Assert.Equal(new RectI(30, 20, 20, 40), d.Selection.Bounds);
     }
 
@@ -155,7 +155,7 @@ public class MoveSelectionToolTests
     {
         var (_, tool) = Setup();
         tool.Drag((68, 40), (65, 52), shift: true);
-        Assert.Equal(30, tool.Angle, 3);
+        Assert.Equal(30, tool.Angle!.Value, 3);
     }
 
     [Fact]

@@ -114,6 +114,13 @@ The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
 another command, and `Nudge` for arrow keys. Undo during a stroke or live edit
 calls `Cancel`.
 
+`ToolContext.MoveResampling` (`Nearest`, `Bilinear`, `Bicubic`; default
+`Bilinear`) sets how the move tools resample. A live move reapplies when it
+changes.
+
+`ITool.Angle` is the live edit's clockwise rotation in degrees, or null when
+there is nothing to show. The app puts it in the status bar.
+
 `ITool.Overlay` gives the outline and drag handles in image pixels. The app reads
 it after every call to the tool and after `SettingsChanged`, and draws it at a
 fixed screen size. The tool does the hit testing, with a radius based on

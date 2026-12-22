@@ -12,20 +12,10 @@ public sealed class MovePixelsTool(ToolContext context) : MoveTool(context)
     private Surface? _original;
     private RectI _painted;
     private bool _solid;
-    private Resampling _resampling = Resampling.Bilinear;
 
     public override string Id => "move-pixels";
 
-    public Resampling Resampling
-    {
-        get => _resampling;
-        set
-        {
-            if (_resampling == value) return;
-            _resampling = value;
-            Refresh();
-        }
-    }
+    private protected override object Settings => Context.MoveResampling;
 
     private protected override string EntryName => "Move pixels";
 
@@ -41,7 +31,7 @@ public sealed class MovePixelsTool(ToolContext context) : MoveTool(context)
     }
 
     private protected override void Settle(Session session) =>
-        _selection!.Apply(session.Document, session.Transform, Resampling);
+        _selection!.Apply(session.Document, session.Transform, Context.MoveResampling);
 
     private protected override void Preview(Session session)
     {
@@ -125,11 +115,12 @@ public sealed class MovePixelsTool(ToolContext context) : MoveTool(context)
         {
             var (u, v) = map.Source(x, y);
             float edge = map.EdgeCoverage(u, v);
-            if (Resampling == Resampling.Nearest) edge = edge >= 0.5f ? 1 : 0;
+            var mode = Context.MoveResampling;
+            if (mode == Resampling.Nearest) edge = edge >= 0.5f ? 1 : 0;
             if (edge == 0) continue;
 
             var sum = new Weighted(_original!, _selection!, box);
-            Sampler.Visit(u, v, box.Width, box.Height, Resampling, ref sum);
+            Sampler.Visit(u, v, box.Width, box.Height, mode, ref sum);
             if (sum.A < 0.5f) continue;
 
             var color = new Bgra(

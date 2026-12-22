@@ -26,6 +26,8 @@ public abstract class MoveTool : ITool
         public (double X, double Y)? Pivot;
         public IEditTransaction? Edit;
         public bool Copy;
+        /// <summary>The settings the edit was last drawn with.</summary>
+        public object? Settings;
 
         public BoxTransform Start => new(Box.X + Box.Width / 2.0, Box.Y + Box.Height / 2.0, 1, 1, 0);
         public bool Unchanged => Transform == Start;
@@ -44,14 +46,16 @@ public abstract class MoveTool : ITool
 
     public bool HasLiveEdit => _session?.Edit is not null;
 
-    /// <summary>Rotation of the live edit in degrees, clockwise, for the status bar.</summary>
-    public double Angle => (_session?.Transform.Angle ?? 0) * 180 / Math.PI;
+    public double? Angle => _session is { Edit: not null } s ? s.Transform.Angle * 180 / Math.PI : null;
 
     /// <summary>The box this tool would act on, or null when there is nothing to move.</summary>
     private protected abstract RectI? BoxOf(Document document);
 
     /// <summary>Takes copies of the originals. Called once, just after the edit begins.</summary>
     private protected abstract void Capture(Session session);
+
+    /// <summary>The tool settings that change the result. A live edit is redrawn when they do.</summary>
+    private protected abstract object Settings { get; }
 
     /// <summary>Called on every change, including during a drag.</summary>
     private protected virtual void Preview(Session session) { }
@@ -161,21 +165,26 @@ public abstract class MoveTool : ITool
             if (s.Unchanged) edit.Dispose();
             else edit.Commit();
         }
-        _session = null;
-        _drag = null;
+        End();
     }
 
     public void Cancel()
     {
         _session?.Edit?.Dispose();
+        End();
+    }
+
+    private void End()
+    {
+        Context.SettingsChanged -= OnSettingsChanged;
         _session = null;
         _drag = null;
     }
 
-    /// <summary>Redraws the live edit after a setting changed.</summary>
-    private protected void Refresh()
+    private void OnSettingsChanged()
     {
-        if (_session is not { Edit: not null } s) return;
+        if (_session is not { Edit: not null } s || Settings.Equals(s.Settings)) return;
+        s.Settings = Settings;
         Preview(s);
         if (_drag is null) Settle(s);
     }
@@ -202,6 +211,8 @@ public abstract class MoveTool : ITool
         {
             s.Edit = s.Document.BeginEdit(EntryName);
             Capture(s);
+            s.Settings = Settings;
+            Context.SettingsChanged += OnSettingsChanged;
         }
         s.Transform = transform;
         Preview(s);

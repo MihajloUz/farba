@@ -9,6 +9,8 @@ public sealed class MoveSelectionTool(ToolContext context) : MoveTool(context)
 
     public override string Id => "move-selection";
 
+    private protected override object Settings => Context.SelectionAntialias;
+
     private protected override string EntryName => "Move selection";
 
     private protected override RectI? BoxOf(Document document) =>
