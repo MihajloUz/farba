@@ -232,7 +232,7 @@ public sealed class TextTool(ToolContext context) : ITextTool
             layout.Lines.Min(l => l.Left) - spill, layout.Lines[0].Top - spill,
             layout.Lines.Max(l => l.Left + l.Width) + spill,
             layout.Lines[^1].Top + layout.LineHeight + spill);
-        var pen = Pens.Fill(context);
+        using var pen = Pens.Fill(context);
         float thickness = Math.Max(1, layout.Font.Size / 16);
         bool underline = context.Underline, strikeout = context.Strikeout;
 

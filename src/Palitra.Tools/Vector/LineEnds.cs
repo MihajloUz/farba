@@ -3,14 +3,35 @@ using SkiaSharp;
 
 namespace Palitra.Tools.Vector;
 
-/// <summary>The caps at the two ends of a line, sized by its width.</summary>
-internal static class LineEnds
+/// <summary>The caps at the two ends of a line, sized by its width, and the line to draw with them.</summary>
+internal sealed class LineEnds : IDisposable
 {
+    private readonly SKPath? _shortened;
+
+    private LineEnds(SKPath line, SKPath? shortened, List<(SKPath Path, SKPaint Pen)> heads) =>
+        (Line, _shortened, Heads) = (shortened ?? line, shortened, heads);
+
+    /// <summary>The line to stroke: the one given, or a shortened copy.</summary>
+    public SKPath Line { get; }
+
+    /// <summary>The shapes to draw over the line.</summary>
+    public List<(SKPath Path, SKPaint Pen)> Heads { get; }
+
+    public void Dispose()
+    {
+        _shortened?.Dispose();
+        foreach (var (path, pen) in Heads)
+        {
+            path.Dispose();
+            pen.Dispose();
+        }
+    }
+
     /// <summary>
-    /// Returns the shapes to draw over the line. A filled head also shortens the line, so
-    /// that its square end does not show beside the tip.
+    /// A filled head also shortens the line, so that its square end does not show beside the
+    /// tip.
     /// </summary>
-    public static List<(SKPath Path, SKPaint Pen)> Apply(ToolContext context, ref SKPath line)
+    public static LineEnds For(ToolContext context, SKPath line)
     {
         var shapes = new List<(SKPath, SKPaint)>();
         float width = (float)Math.Max(1, context.BrushSize);
@@ -60,13 +81,13 @@ internal static class LineEnds
         End(context.StartCap, 0, -1, ref trimStart);
         End(context.EndCap, total, 1, ref trimEnd);
 
+        SKPath? shortened = null;
         if (trimStart > 0 || trimEnd > 0)
         {
-            var shortened = new SKPath();
+            shortened = new SKPath();
             if (total - trimEnd > trimStart)
                 measure.GetSegment(trimStart, total - trimEnd, shortened, true);
-            line = shortened;
         }
-        return shapes;
+        return new LineEnds(line, shortened, shapes);
     }
 }

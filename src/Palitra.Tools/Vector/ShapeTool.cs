@@ -165,7 +165,7 @@ public sealed class ShapeTool(ToolContext context) : ITool
     {
         if (_shape is not { Raster: { } raster } s) return;
         var t = s.Transform;
-        var path = ShapeGeometry.Build(
+        using var path = ShapeGeometry.Build(
             context.ShapeKind,
             (float)Math.Abs(s.Box.Width * t.ScaleX), (float)Math.Abs(s.Box.Height * t.ScaleY),
             (float)context.CornerRadius);
@@ -176,14 +176,16 @@ public sealed class ShapeTool(ToolContext context) : ITool
         path.Transform(place);
 
         var style = context.ShapeStyle;
+        using var fill = Pens.Fill(context);
+        using var stroke = Pens.Stroke(context);
         var layers = new List<RasterLayer>(2);
         if (style != ShapeStyle.Outline)
         {
             bool other = style == ShapeStyle.Both;
-            layers.Add(Layer(path, Pens.Fill(context), s.Secondary ^ other));
+            layers.Add(Layer(path, fill, s.Secondary ^ other));
         }
         if (style != ShapeStyle.Filled)
-            layers.Add(Layer(path, Pens.Stroke(context), s.Secondary));
+            layers.Add(Layer(path, stroke, s.Secondary));
         raster.Draw([.. layers]);
     }
 

@@ -236,9 +236,11 @@ public sealed class LineTool(ToolContext context) : ITool
     private void Redraw()
     {
         if (_line is not { Raster: { } raster } line) return;
-        var path = CurvePath(line.Points, context.CurveType);
-        var stroke = Pens.Stroke(context);
-        var heads = LineEnds.Apply(context, ref path);
+        using var curve = CurvePath(line.Points, context.CurveType);
+        using var stroke = Pens.Stroke(context);
+        using var ends = LineEnds.For(context, curve);
+        var path = ends.Line;
+        var heads = ends.Heads;
 
         var bounds = path.Bounds;
         foreach (var head in heads) bounds.Union(head.Path.Bounds);

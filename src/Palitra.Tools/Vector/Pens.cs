@@ -3,7 +3,7 @@ using SkiaSharp;
 
 namespace Palitra.Tools.Vector;
 
-/// <summary>Skia paints for drawing coverage: only alpha matters.</summary>
+/// <summary>Skia paints for drawing coverage: only alpha matters. The caller disposes them.</summary>
 internal static class Pens
 {
     public static SKPaint Fill(ToolContext context) =>
@@ -25,7 +25,11 @@ internal static class Pens
             _ => null,
         };
         if (pattern is not null)
-            paint.PathEffect = SKPathEffect.CreateDash([.. pattern.Select(v => v * width)], 0);
+        {
+            // The paint keeps its own hold on the effect, so ours can go at once.
+            using var dash = SKPathEffect.CreateDash([.. pattern.Select(v => v * width)], 0);
+            paint.PathEffect = dash;
+        }
         return paint;
     }
 }
