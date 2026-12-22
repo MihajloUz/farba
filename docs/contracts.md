@@ -125,6 +125,58 @@ sealed class AdjustmentSession : IDisposable {
   default. Passing another kind of parameters throws `ArgumentException`.
 - Defaults change nothing, except posterize (16 steps) and sepia (100).
 
+## Effects (`Palitra.Tools.Effects`)
+```csharp
+interface IImageOperation { string Id; string Name; IReadOnlyList<AdjustmentSetting> Settings;
+                            AdjustmentParameters Defaults; bool HasDialog }   // also the base of IAdjustment
+record EffectParameters(SliderValues Values, Bgra Color) : AdjustmentParameters
+interface IEffect : IImageOperation { string Menu; void Render(EffectRender render, SliderValues values) }
+sealed class EffectRender { Surface Source; RectI Area; Surface Result; Bgra Color; CancellationToken Cancel;
+                            double Progress; void For<T>(int count, double share, Func<T> local, Action<int, T> body) }
+static class EffectCatalog { IReadOnlyList<IEffect> All }   // in menu order; Menu names the submenu
+
+sealed class EffectSession : IDisposable {
+  EffectSession(Document document, IEffect effect, Bgra color)   // color: the primary color when the dialog opens
+  EffectParameters Defaults { get; }                             // includes a new random "seed" if the effect has one
+  EffectParameters? Parameters { get; }                          // last asked for, clamped
+  double Progress { get; }                                       // 0 to 1, of the latest render
+  bool IsActive { get; }
+  Task UpdateAsync(EffectParameters parameters)                  // renders from the original pixels
+  Task FinishAsync()                                             // one undo step, or none without a change
+  void Cancel()                                                  // exact restore at once; so does Dispose
+}
+```
+- The constructor changes no pixel. The app calls the active tool's `Finish`
+  before it, then `UpdateAsync(Defaults)` to show the first preview.
+- Call the session from the window's thread only and await it there. Rendering
+  runs on other threads, on all cores but one; the layer is written after the
+  await, on the calling thread.
+- A newer `UpdateAsync` cancels the older render, whose task then completes
+  without an error. The layer keeps the previous preview meanwhile.
+- `Progress` has no event: read it on a timer while a task is running.
+- `FinishAsync` waits for the latest render. `Cancel` during it works as at any
+  other time.
+- If the document ends the edit from outside (undo, another `BeginEdit`), the
+  session becomes inactive, the render is cancelled and its result dropped.
+  When a tab closes, the app disposes the session.
+- An error inside an effect restores the layer, ends the session and is thrown
+  by the awaited task.
+- To repeat an effect, pass the stored `EffectParameters` (values, seed and
+  color) to a new session.
+- Reading beyond the canvas repeats the border pixel. Effects may read outside
+  the selection and never write there. Colors are averaged with alpha multiplied
+  in, and partial selections mix the same way.
+
+Memory on a 4000x3000 layer, where one full-size picture is 48 MB:
+- the session holds two, the original and the result (96 MB), and 12 MB of
+  selection coverage;
+- the document's unfinished edit holds one more (48 MB) from the first preview;
+- Gaussian blur uses 96 MB more while it renders. Sharpen, which is built on
+  it, does the same.
+
+Only one render runs at a time. After `Cancel`, the buffers are released once
+the worker has stopped.
+
 ## History
 - `Entries` lists every step, oldest first. Those from `Position` on are undone.
 - `CanUndo`, `CanRedo` and the `Changed` event drive the History panel.

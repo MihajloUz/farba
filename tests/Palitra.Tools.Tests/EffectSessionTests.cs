@@ -31,6 +31,8 @@ public class EffectSessionTests
         public readonly ManualResetEventSlim AlsoRelease = new();
         public readonly SemaphoreSlim Held = new(0);
         public bool SawCancel, Throw;
+        /// <summary>Renders to the end even when cancelled.</summary>
+        public bool Deaf;
         public int Busiest;
         private int _busy;
 
@@ -44,6 +46,11 @@ public class EffectSessionTests
             }
             if (values["level"] == AlsoHeld) AlsoRelease.Wait();
             if (Throw) throw new FormatException("broken effect");
+            if (Deaf)
+            {
+                for (int y = 0; y < render.Area.Height; y++) render.Result.Row(y).Fill(render.Color with { G = (byte)values["level"] });
+                return;
+            }
             // Level 0 means no change at all.
             render.For(render.Area.Height, 1, () => 0, (y, _) =>
             {
@@ -155,6 +162,25 @@ public class EffectSessionTests
         await second;
 
         Assert.True(effect.SawCancel);
+        Assert.All(Layer(d), p => Assert.Equal(Blue with { G = 4 }, p));
+    }
+
+    [Fact]
+    public async Task An_outdated_result_is_not_shown_even_if_the_effect_ignores_cancellation()
+    {
+        var d = Setup();
+        var before = Layer(d);
+        var effect = new Fill { HeldLevel = 3, AlsoHeld = 4, Deaf = true };
+        var s = new EffectSession(d, effect, Blue);
+        var first = s.UpdateAsync(Level(s, 3));
+        await Held(effect);
+        var second = s.UpdateAsync(Level(s, 4));
+        effect.Release.Set();
+        await first;
+
+        Assert.Equal(before, Layer(d));
+        effect.AlsoRelease.Set();
+        await second;
         Assert.All(Layer(d), p => Assert.Equal(Blue with { G = 4 }, p));
     }
 
