@@ -13,4 +13,12 @@ internal static class ColorPaint
         return (under, strength) =>
             Blending.Blend(under, color, mode, PixelMath.Round(strength * 255));
     }
+
+    /// <summary>The color a full-strength stroke leaves on any pixel, or null if that varies.</summary>
+    public static Bgra? Solid(ToolContext context, bool secondary)
+    {
+        var color = secondary ? context.Secondary : context.Primary;
+        bool replaces = context.Overwrite || (color.A == 255 && context.BlendMode == BlendMode.Normal);
+        return replaces ? color : null;
+    }
 }

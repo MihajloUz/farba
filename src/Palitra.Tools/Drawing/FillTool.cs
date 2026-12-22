@@ -107,8 +107,7 @@ public sealed class FillTool(ToolContext context) : ITool
         var color = live.Secondary ? context.Secondary : context.Primary;
         var paint = ColorPaint.For(context, live.Secondary);
         // At full strength these leave nothing of the old pixel, so a run is one block write.
-        bool solid = selection.IsEmpty
-            && (context.Overwrite || (color.A == 255 && context.BlendMode == BlendMode.Normal));
+        bool solid = selection.IsEmpty && ColorPaint.Solid(context, live.Secondary) is not null;
         var changed = old.Union(bounds);
 
         Parallel.For(changed.Y, changed.Y + changed.Height, y =>
