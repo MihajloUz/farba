@@ -21,16 +21,20 @@ internal sealed class TextBuffer
 
     public void Insert(string typed)
     {
+        // Broken surrogate pairs come out of EnumerateRunes as replacement characters.
         var clean = new StringBuilder();
         foreach (var rune in typed.ReplaceLineEndings("\n").EnumerateRunes())
         {
             if (rune.Value == '\t') clean.Append("    ");
+            else if (rune.Value is 0xFFFE or 0xFFFF) continue;
             else if (rune.Value == '\n' || !Rune.IsControl(rune)) clean.Append(rune.ToString());
         }
-        int start = SelectionStart;
-        Text = Text[..start] + clean + Text[SelectionEnd..];
-        // A typed mark can join the character before or after it.
-        Caret = Anchor = Snap(start + clean.Length);
+        // Composed form, so that a letter and its mark become one letter where one exists.
+        // The mark may arrive on its own, after its letter.
+        string head = (Text[..SelectionStart] + clean).Normalize(NormalizationForm.FormC);
+        Text = (head + Text[SelectionEnd..]).Normalize(NormalizationForm.FormC);
+        // A typed mark can also join the character after it.
+        Caret = Anchor = Snap(Math.Min(head.Length, Text.Length));
     }
 
     public void MoveTo(int position, bool extend)

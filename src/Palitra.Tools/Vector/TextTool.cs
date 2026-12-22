@@ -16,16 +16,16 @@ public sealed class TextTool(ToolContext context) : ITextTool
 
     private sealed class Block
     {
-        public required Document Document;
         public required bool Secondary;
         public double X, Y;
         public readonly TextBuffer Buffer = new();
         public TextLayout? Layout;
         /// <summary>The column Up and Down try to stay in.</summary>
         public float? Column;
-        public LiveRaster? Raster;
+        public required LiveRaster Raster;
     }
 
+    private readonly FontCache _fonts = new();
     private Block? _block;
     private (double X, double Y, double FromX, double FromY)? _moving;
     private bool _selecting;
@@ -87,7 +87,8 @@ public sealed class TextTool(ToolContext context) : ITextTool
         Finish();
         _block = new Block
         {
-            Document = context.Document, Secondary = input.Secondary,
+            // Set up now: copying the layer on the first key would delay that letter.
+            Raster = new LiveRaster(context.Document, "Text"), Secondary = input.Secondary,
             X = Math.Round(input.X), Y = Math.Round(input.Y),
         };
         context.SettingsChanged += Redraw;
@@ -185,7 +186,7 @@ public sealed class TextTool(ToolContext context) : ITextTool
 
     public void Finish()
     {
-        _block?.Raster?.Commit();
+        _block?.Raster.Commit();
         End();
     }
 
@@ -198,7 +199,7 @@ public sealed class TextTool(ToolContext context) : ITextTool
         if (_block is null) return;
         context.SettingsChanged -= Redraw;
         context.ColorsChanged -= Redraw;
-        _block.Raster?.Dispose();
+        _block.Raster.Dispose();
         _block.Layout?.Dispose();
         _block = null;
     }
@@ -222,9 +223,7 @@ public sealed class TextTool(ToolContext context) : ITextTool
     {
         if (_block is not { } block) return;
         block.Layout?.Dispose();
-        var layout = block.Layout = new TextLayout(context, block.Buffer.Text, block.X, block.Y);
-        if (block.Buffer.Text.Length == 0 && block.Raster is null) return;
-        var raster = block.Raster ??= new LiveRaster(block.Document, "Text");
+        var layout = block.Layout = new TextLayout(context, _fonts, block.Buffer.Text, block.X, block.Y);
 
         // Generous around the lines: italics and accents reach past their advance widths.
         float spill = layout.LineHeight;
@@ -236,7 +235,7 @@ public sealed class TextTool(ToolContext context) : ITextTool
         float thickness = Math.Max(1, layout.Font.Size / 16);
         bool underline = context.Underline, strikeout = context.Strikeout;
 
-        raster.Draw(new RasterLayer(
+        block.Raster.Draw(new RasterLayer(
             bounds,
             canvas =>
             {

@@ -279,4 +279,59 @@ public class TextToolTests
         // Skia draws no shaped emoji here, so the tone is left off and the hand stays.
         Assert.Equal(Render("👍"), Render("👍🏽"));
     }
+
+    // Letter plus separate mark, as macOS often stores й and ї.
+    [Theory]
+    [InlineData("\u0438\u0306", "й")]
+    [InlineData("\u0456\u0308", "ї")]
+    [InlineData("\u0418\u0306", "Й")]
+    [InlineData("\u0406\u0308", "Ї")]
+    public void Pasted_decomposed_letters_become_one_letter(string decomposed, string composed)
+    {
+        Start("а" + decomposed + "б");
+
+        Assert.Equal("а" + composed + "б", Text());
+    }
+
+    [Fact]
+    public void A_mark_typed_after_its_letter_joins_it()
+    {
+        Start("\u0438");
+        _tool.TypeText("\u0306");
+
+        Assert.Equal("й", Text());
+        Key(TextKey.End);
+        _tool.TypeText("й");
+        Key(TextKey.Left);
+        _tool.TypeText("!");
+        Assert.Equal("й!й", Text());
+    }
+
+    [Theory]
+    [InlineData("\uD800")] // half of an emoji
+    [InlineData("\uFFFE")]
+    public void Broken_input_does_not_throw(string broken)
+    {
+        Start("a" + broken + "b");
+
+        Assert.StartsWith("a", Text());
+    }
+
+    // Looking a fallback font up for every character took over 300 ms a key here.
+    [Fact]
+    public void Typing_in_a_long_text_that_needs_another_font_stays_quick()
+    {
+        Start(string.Concat(Enumerable.Repeat("中文字体测试换行好的\n", 50)));
+        var clock = new System.Diagnostics.Stopwatch();
+        var times = new List<double>();
+        for (int i = 0; i < 7; i++)
+        {
+            clock.Restart();
+            _tool.TypeText("中");
+            times.Add(clock.Elapsed.TotalMilliseconds);
+        }
+        times.Sort();
+
+        Assert.True(times[3] < 150, $"{times[3]:F0} ms a key");
+    }
 }

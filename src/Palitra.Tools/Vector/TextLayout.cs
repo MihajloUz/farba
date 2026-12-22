@@ -40,7 +40,8 @@ internal sealed class TextLayout : IDisposable
         }
     }
 
-    private readonly Dictionary<string, SKFont> _fonts = [];
+    private readonly Dictionary<SKTypeface, SKFont> _fonts = [];
+    private readonly FontCache _faces;
     private readonly SKFontStyle _style;
     private readonly ToolContext _context;
 
@@ -49,14 +50,15 @@ internal sealed class TextLayout : IDisposable
     public float Ascent { get; }
     public SKFont Font { get; }
 
-    public TextLayout(ToolContext context, string text, double anchorX, double anchorY)
+    public TextLayout(ToolContext context, FontCache faces, string text, double anchorX, double anchorY)
     {
         _context = context;
+        _faces = faces;
         _style = new SKFontStyle(
             context.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
             SKFontStyleWidth.Normal,
             context.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
-        Font = FontFor(Typeface(context.FontFamily));
+        Font = FontFor(faces.Chosen(context.FontFamily, _style));
 
         var metrics = Font.Metrics;
         Ascent = -metrics.Ascent;
@@ -108,14 +110,6 @@ internal sealed class TextLayout : IDisposable
         foreach (var font in _fonts.Values) font.Dispose();
     }
 
-    /// <summary>The named family, or the system default when it is not installed.</summary>
-    private SKTypeface Typeface(string family)
-    {
-        bool installed = family.Length > 0
-            && TextTool.FontFamilies.Contains(family, StringComparer.OrdinalIgnoreCase);
-        return SKTypeface.FromFamilyName(installed ? family : null, _style) ?? SKTypeface.Default;
-    }
-
     private SKFont FontWith(string element)
     {
         foreach (var rune in element.EnumerateRunes())
@@ -124,7 +118,7 @@ internal sealed class TextLayout : IDisposable
             var category = Rune.GetUnicodeCategory(rune);
             if (category is UnicodeCategory.Format or UnicodeCategory.NonSpacingMark) continue;
             if (Font.ContainsGlyph(rune.Value)) continue;
-            var other = SKFontManager.Default.MatchCharacter(null, _style, null, rune.Value);
+            var other = _faces.Fallback(rune.Value, _style);
             if (other is not null) return FontFor(other);
         }
         return Font;
@@ -147,8 +141,7 @@ internal sealed class TextLayout : IDisposable
 
     private SKFont FontFor(SKTypeface typeface)
     {
-        string key = $"{typeface.FamilyName}/{typeface.FontStyle.Weight}/{typeface.FontStyle.Slant}";
-        if (_fonts.TryGetValue(key, out var font)) return font;
+        if (_fonts.TryGetValue(typeface, out var font)) return font;
         font = new SKFont(typeface, (float)Math.Clamp(_context.FontSize, 1, 2000))
         {
             Edging = _context.Antialias ? SKFontEdging.Antialias : SKFontEdging.Alias,
@@ -156,7 +149,7 @@ internal sealed class TextLayout : IDisposable
             Embolden = _context.Bold && typeface.FontStyle.Weight < (int)SKFontStyleWeight.SemiBold,
             SkewX = _context.Italic && typeface.FontStyle.Slant == SKFontStyleSlant.Upright ? -0.2f : 0,
         };
-        _fonts.Add(key, font);
+        _fonts.Add(typeface, font);
         return font;
     }
 }
