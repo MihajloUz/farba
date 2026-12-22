@@ -92,6 +92,10 @@ fixed screen size. The tool does the hit testing, with a radius based on
 Selection tools show the shape being dragged through `Overlay` and call
 `Document.Select` once, on pointer up: it takes about 64 ms on 4000x3000.
 
+When a second button goes down or up during a drag, the app sends `PointerMove`
+with the new `BothButtons` value. `PointerDown` and `PointerUp` belong to the
+button that started the drag.
+
 ## Milestones
 Every `?` in `docs/parity.md` is confirmed at the proposed number. The three
 `no` items stay out.
