@@ -162,8 +162,8 @@ public class MovePixelsToolTests
         var (d, tool) = Setup(select: false);
         var before = Snapshot(Layer(d));
 
-        tool.Drag((20, 20), (25, 23));
-        tool.Drag((25, 23), (20, 20));
+        tool.Drag((12, 12), (17, 15));
+        tool.Drag((17, 15), (12, 12));
 
         Assert.True(tool.HasLiveEdit);
         Assert.True(d.Selection.IsEmpty);
