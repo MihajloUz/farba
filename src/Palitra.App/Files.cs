@@ -100,6 +100,7 @@ public sealed partial class MainWindow
             // A file that may not be written can still be saved somewhere else.
             return e is UnauthorizedAccessException && await TrySave(tab, null);
         }
+        tab.Unsaved = false;
         tab.Path = path;
         tab.SaveOptions = options;
         tab.Name = System.IO.Path.GetFileName(path);
@@ -141,7 +142,7 @@ public sealed partial class MainWindow
 
     private async Task SaveAll()
     {
-        foreach (var tab in _tabs.Where(t => t.Document.IsDirty).ToList())
+        foreach (var tab in _tabs.Where(t => t.IsDirty).ToList())
         {
             Show(tab);
             if (!await TrySave(tab, tab.Path)) return;
@@ -151,7 +152,7 @@ public sealed partial class MainWindow
     /// <summary>Returns true if the tab's work is saved or the user chose to drop it.</summary>
     private async Task<bool> MayClose(ImageTab tab)
     {
-        if (!tab.Document.IsDirty) return true;
+        if (!tab.IsDirty) return true;
         Show(tab);
         return await _dialogs.AskUnsaved(tab.Name) switch
         {
@@ -226,7 +227,7 @@ public sealed partial class MainWindow
     private async Task PasteAsImage()
     {
         if (await _clipboard.Get() is not { } pixels) return;
-        AddTab(new Document(pixels.Width, pixels.Height, [new Layer("Background", pixels)]), null);
+        AddTab(new Document(pixels.Width, pixels.Height, [new Layer("Background", pixels)]), null).Unsaved = true;
     }
 
     private async Task ImportLayer()

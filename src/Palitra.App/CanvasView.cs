@@ -461,11 +461,12 @@ public sealed class CanvasView : Control
         return true;
     }
 
-    /// <summary>Commits whatever the tool still has open. A stroke in progress is dropped.</summary>
+    /// <summary>Commits whatever the tool still has open, a half drawn stroke included.</summary>
     public void FinishEdit()
     {
-        if (Stroking) CancelEdit();
-        else Tool?.Finish();
+        _stroke = MouseButton.None;
+        _zoomStart = null;
+        Use(tool => tool.Finish());
     }
 
     protected override void OnPointerExited(PointerEventArgs e)

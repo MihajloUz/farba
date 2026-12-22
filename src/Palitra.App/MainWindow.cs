@@ -83,6 +83,9 @@ public sealed partial class MainWindow : Window
         DragDrop.SetAllowDrop(this, true);
         DragDrop.AddDropHandler(this, OnDrop);
 
+        _reporter = this;
+        Dispatcher.UIThread.UnhandledException += OnUnhandled;
+        Closed += (_, _) => Dispatcher.UIThread.UnhandledException -= OnUnhandled;
         AddTab(Context.Document, null);
         SelectTool("brush");
         ActualThemeVariantChanged += (_, _) => Canvas.InvalidateVisual();
@@ -343,11 +346,11 @@ public sealed partial class MainWindow : Window
                 try { item.Icon = new Image { Source = new Bitmap(file), Width = 32, Height = 24 }; }
                 catch (Exception) { /* A damaged picture is left out. */ }
             }
-            item.Click += (_, _) => { if (!_busy) Guard(() => { Canvas.FinishEdit(); return Open(path); }); };
+            item.Click += (_, _) => Act(() => Open(path));
             _recentMenu.Items.Add(item);
         }
         var clear = new MenuItem { Header = "_Clear list", IsEnabled = Recent.Paths.Count > 0 };
-        clear.Click += (_, _) => { Recent.Clear(); RefreshRecent(); };
+        clear.Click += (_, _) => Act(() => { Recent.Clear(); RefreshRecent(); return Task.CompletedTask; });
         _recentMenu.Items.Add(new Separator());
         _recentMenu.Items.Add(clear);
     }
@@ -363,11 +366,42 @@ public sealed partial class MainWindow : Window
     {
         var command = _commands[id];
         CommandRan?.Invoke(id);
-        // A tool must not touch its transaction after the document changed under it.
-        // Undo and redo do their own cancelling, so that Ctrl+Z stops there.
-        if (Canvas.Stroking && id is not ("edit.undo" or "edit.redo")) Canvas.CancelEdit();
-        else if (command.Finishes) Canvas.FinishEdit();
+        // A tool must not touch its edit after the document changed under it, so the edit is
+        // committed first. Undo drops it instead, and Deselect decides for itself.
+        if (id is not ("edit.undo" or "edit.deselect")) Canvas.FinishEdit();
         return command.Run();
+    }
+
+    /// <summary>The way in for panel, tab and menu actions that are not commands.</summary>
+    private void Act(Func<Task> action)
+    {
+        if (!_busy) Guard(() =>
+        {
+            Canvas.FinishEdit();
+            return action();
+        });
+    }
+
+    /// <summary>The window that reports errors nothing else caught.</summary>
+    private static MainWindow? _reporter;
+    private bool _reporting;
+
+    private async void OnUnhandled(object? sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        if (e.Handled || _reporter != this) return;
+        e.Handled = true;
+        if (_reporting) return;
+        _reporting = true;
+        try
+        {
+            // The open edit is the likeliest culprit, and it must not stop a later save.
+            Canvas.CancelEdit();
+            await _dialogs.ShowError($"Something went wrong: {e.Exception.Message} Save your work and restart.");
+        }
+        finally
+        {
+            _reporting = false;
+        }
     }
 
     /// <summary>Runs an action, reports what went wrong and brings the panels up to date.</summary>
@@ -451,7 +485,7 @@ public sealed partial class MainWindow : Window
         if (_busy) e.Cancel = true;
         if (e.Cancel || _closeConfirmed) return;
         Canvas.FinishEdit();
-        if (!_tabs.Any(t => t.Document.IsDirty)) return;
+        if (!_tabs.Any(t => t.IsDirty)) return;
         e.Cancel = true;
         // Posted so that Close() is not called again from inside this event.
         if (!_asking) Dispatcher.UIThread.Post(() => Guard(ConfirmClose));
@@ -538,7 +572,7 @@ public sealed partial class MainWindow : Window
         _hint.Text = ToolCatalog.Get(ToolId).Hint;
         FinishButton.IsVisible = Canvas.Tool?.HasLiveEdit == true;
         _size.Text = $"{ActiveDocument.Width} × {ActiveDocument.Height}";
-        Title = $"{ActiveTab.Name}{(ActiveDocument.IsDirty ? "*" : "")} - {AppInfo.Name}";
+        Title = $"{ActiveTab.Name}{(ActiveTab.IsDirty ? "*" : "")} - {AppInfo.Name}";
         Canvas.InvalidateVisual();
     }
 
@@ -566,7 +600,7 @@ public sealed partial class MainWindow : Window
         _tabStrip.Children.Clear();
         foreach (var tab in _tabs)
         {
-            var close = Icons.Button("close", "Close", () => Guard(() => CloseTab(tab)), 9);
+            var close = Icons.Button("close", "Close", () => Act(() => CloseTab(tab)), 9);
             var card = new Button
             {
                 Focusable = false, Padding = new Thickness(6, 3), Background = Brushes.Transparent,
@@ -578,7 +612,7 @@ public sealed partial class MainWindow : Window
                         new Image { Source = tab.Thumbnail(56), MaxWidth = 56, MaxHeight = 36 },
                         new TextBlock
                         {
-                            Text = tab.Name + (tab.Document.IsDirty ? " *" : ""), FontSize = 12,
+                            Text = tab.Name + (tab.IsDirty ? " *" : ""), FontSize = 12,
                             VerticalAlignment = VerticalAlignment.Center,
                         },
                         close,
@@ -591,7 +625,7 @@ public sealed partial class MainWindow : Window
             card.Click += (_, _) => Show(tab);
             card.PointerReleased += (_, e) =>
             {
-                if (e.InitialPressMouseButton == MouseButton.Middle) Guard(() => CloseTab(tab));
+                if (e.InitialPressMouseButton == MouseButton.Middle) Act(() => CloseTab(tab));
             };
             _tabStrip.Children.Add(card);
         }
@@ -602,7 +636,7 @@ public sealed partial class MainWindow : Window
         MenuItem Entry(string title, Func<Task> run)
         {
             var item = new MenuItem { Header = title };
-            item.Click += (_, _) => Guard(run);
+            item.Click += (_, _) => Act(run);
             return item;
         }
         var copyPath = Entry("Copy path", async () => { if (Clipboard is { } c) await c.SetTextAsync(tab.Path); });

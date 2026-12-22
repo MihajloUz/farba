@@ -7,7 +7,7 @@ using M = Avalonia.Input.KeyModifiers;
 
 namespace Palitra.App;
 
-public sealed record Command(string Id, string Title, Func<Task> Run, KeyGesture[] Keys, bool Finishes);
+public sealed record Command(string Id, string Title, Func<Task> Run, KeyGesture[] Keys);
 
 public sealed partial class MainWindow
 {
@@ -15,15 +15,11 @@ public sealed partial class MainWindow
 
     private static KeyGesture G(K key, M modifiers = M.None) => new(key, modifiers);
 
-    /// <param name="finishes">Whether a live tool edit is committed before the command runs.</param>
-    private void Add(string id, string title, Func<Task> run, bool finishes, params KeyGesture[] keys) =>
-        _commands.Add(id, new Command(id, title, run, keys, finishes));
-
     private void Edit(string id, string title, Func<Task> run, params KeyGesture[] keys) =>
-        Add(id, title, run, true, keys);
+        _commands.Add(id, new Command(id, title, run, keys));
 
     private void Look(string id, string title, Action run, params KeyGesture[] keys) =>
-        Add(id, title, () => { run(); return Task.CompletedTask; }, false, keys);
+        Edit(id, title, () => { run(); return Task.CompletedTask; }, keys);
 
     private void Op(string id, string title, Action<Document> change, params KeyGesture[] keys) =>
         Edit(id, title, () => { change(ActiveDocument); return Task.CompletedTask; }, keys);
@@ -44,8 +40,8 @@ public sealed partial class MainWindow
         Edit("file.close", "_Close image", () => CloseTab(ActiveTab), G(K.W, C), G(K.F4, C));
         Edit("file.exit", "E_xit", () => { Close(); return Task.CompletedTask; });
 
-        Add("edit.undo", "_Undo", () => History(undo: true), false, G(K.Z, C));
-        Add("edit.redo", "_Redo", () => History(undo: false), false, G(K.Y, C));
+        Edit("edit.undo", "_Undo", () => History(undo: true), G(K.Z, C));
+        Edit("edit.redo", "_Redo", () => History(undo: false), G(K.Y, C));
         Edit("edit.cut", "Cu_t", Cut, G(K.X, C), G(K.Delete, S));
         Edit("edit.copy", "_Copy", () => Copy(false), G(K.C, C), G(K.Insert, C));
         Edit("edit.copyMerged", "Copy _merged", () => Copy(true), G(K.C, C | S));
@@ -57,7 +53,7 @@ public sealed partial class MainWindow
         Op("edit.fillSecondary", "Fill with secondary color", d => d.FillSelection(Context.Secondary), G(K.Back, S));
         Op("edit.invertSelection", "In_vert selection", d => d.InvertSelection(), G(K.I, C));
         Op("edit.selectAll", "Select _all", d => d.SelectAll(), G(K.A, C));
-        Add("edit.deselect", "_Deselect", Deselect, false, G(K.D, C), G(K.Enter));
+        Edit("edit.deselect", "_Deselect", Deselect, G(K.D, C), G(K.Enter));
         Look("tool.finish", "Finish", () => Canvas.FinishEdit(), G(K.Escape));
 
         Look("view.zoomIn", "Zoom _in", () => Canvas.ZoomBy(1), G(K.OemPlus, C), G(K.Add, C));
@@ -157,7 +153,7 @@ public sealed partial class MainWindow
     private Task History(bool undo)
     {
         // Undo during a stroke or live edit only drops that edit.
-        if (Canvas.CancelEdit()) return Task.CompletedTask;
+        if (undo && Canvas.CancelEdit()) return Task.CompletedTask;
         if (undo) ActiveDocument.History.Undo();
         else ActiveDocument.History.Redo();
         return Task.CompletedTask;
@@ -165,7 +161,8 @@ public sealed partial class MainWindow
 
     private Task Deselect()
     {
-        if (Canvas.Tool?.HasLiveEdit == true) Canvas.FinishEdit();
+        // With an edit open, Enter and Ctrl+D finish it and leave the selection alone.
+        if (Canvas.Stroking || Canvas.Tool?.HasLiveEdit == true) Canvas.FinishEdit();
         else ActiveDocument.Deselect();
         return Task.CompletedTask;
     }

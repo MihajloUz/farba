@@ -78,14 +78,13 @@ public sealed partial class MainWindow
                 Opacity = target > position ? .45 : 1,
             };
             if (target == position) row.Paint(Button.BackgroundProperty, "Selected");
-            row.Click += (_, _) => Guard(() => JumpTo(target));
+            row.Click += (_, _) => Act(() => JumpTo(target));
             _historyList.Children.Add(row);
         }
     }
 
     private Task JumpTo(int target)
     {
-        Canvas.FinishEdit();
         var history = ActiveDocument.History;
         while (history.Position > target && history.CanUndo) history.Undo();
         while (history.Position < target && history.CanRedo) history.Redo();
@@ -123,9 +122,8 @@ public sealed partial class MainWindow
         };
     }
 
-    private void MoveActiveLayer(int direction, bool allTheWay) => Guard(() =>
+    private void MoveActiveLayer(int direction, bool allTheWay) => Act(() =>
     {
-        Canvas.FinishEdit();
         var document = ActiveDocument;
         var from = document.ActiveLayerIndex;
         var to = allTheWay ? (direction > 0 ? document.Layers.Count - 1 : 0)
@@ -133,6 +131,9 @@ public sealed partial class MainWindow
         if (to != from) document.MoveLayer(from, to);
         return Task.CompletedTask;
     });
+
+    /// <summary>The history rows, oldest first.</summary>
+    public IReadOnlyList<Control> HistoryRows => _historyList.Children;
 
     /// <summary>The layer rows, top layer first.</summary>
     public IReadOnlyList<Control> LayerRows => _layerList.Children;
@@ -157,9 +158,8 @@ public sealed partial class MainWindow
             if (Math.Abs(y - _dragStart) < 6) return;
             var above = _layerList.Children.Count(c => c.Bounds.Bottom < y);
             var to = ActiveDocument.Layers.Count - 1 - Math.Min(above, ActiveDocument.Layers.Count - 1);
-            if (to != from) Guard(() =>
+            if (to != from) Act(() =>
             {
-                Canvas.FinishEdit();
                 ActiveDocument.MoveLayer(from, to);
                 ActiveDocument.ActiveLayerIndex = to;
                 return Task.CompletedTask;
@@ -176,7 +176,7 @@ public sealed partial class MainWindow
             var index = i;
             var layer = document.Layers[i];
             var visible = new CheckBox { IsChecked = layer.Visible, Focusable = false, MinWidth = 0 };
-            visible.IsCheckedChanged += (_, _) => Guard(() =>
+            visible.IsCheckedChanged += (_, _) => Act(() =>
             {
                 ActiveDocument.SetLayerProperties(index, Properties(layer) with { Visible = visible.IsChecked == true });
                 return Task.CompletedTask;
@@ -197,12 +197,11 @@ public sealed partial class MainWindow
                 },
             };
             if (i == document.ActiveLayerIndex) row.Paint(Button.BackgroundProperty, "Selected");
-            row.Click += (_, _) =>
+            row.Click += (_, _) => Act(() =>
             {
-                Canvas.FinishEdit();
                 ActiveDocument.ActiveLayerIndex = index;
-                RefreshAll();
-            };
+                return Task.CompletedTask;
+            });
             row.DoubleTapped += (_, _) => Run("layers.properties");
             MakeDraggable(row, index);
             _layerList.Children.Add(row);

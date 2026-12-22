@@ -163,7 +163,7 @@ public class CanvasTests
         public bool Live { get; set; }
         public bool Broken { get; set; }
         public bool HasLiveEdit => Live;
-        public void Finish() { if (Live) Events.Add("finish"); Live = false; }
+        public void Finish() { if (Live || Events is [.., "down False"]) Events.Add("finish"); Live = false; }
         public bool Nudge(int dx, int dy) { Events.Add($"nudge {dx} {dy}"); return true; }
     }
 
@@ -253,12 +253,12 @@ public class CanvasTests
     [InlineData(Key.S, KeyModifiers.Control)]
     [InlineData(Key.N, KeyModifiers.Control | KeyModifiers.Shift)]
     [InlineData(Key.E, KeyModifiers.None)]
-    public Task A_command_during_a_stroke_cancels_it_first(Key key, KeyModifiers modifiers) => Ui.Run(() =>
+    public Task A_command_during_a_stroke_finishes_it_first(Key key, KeyModifiers modifiers) => Ui.Run(() =>
     {
         var (rig, tool) = WithTool();
         rig.Window.MouseDown(Middle(rig), MouseButton.Left);
         rig.Press(key, modifiers);
-        Assert.Equal(["down False", "cancel"], tool.Events);
+        Assert.Equal(["down False", "finish"], tool.Events);
     });
 
     private static (Rig, RecordingTool) WithTool()

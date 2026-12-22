@@ -22,6 +22,9 @@ public sealed class ImageTab
     public string? Path { get; set; }
     public string Name { get; set; }
     public Viewport View { get; } = new();
+    /// <summary>True for content that never came from a file and was not written yet.</summary>
+    public bool Unsaved { get; set; }
+    public bool IsDirty => Unsaved || Document.IsDirty;
     public bool Placed { get; set; }
     /// <summary>True while the view is still the automatic fit, so it may be fitted again.</summary>
     public bool Fitted { get; set; }
