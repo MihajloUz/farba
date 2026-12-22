@@ -17,6 +17,7 @@
 - Pixels are 32-bit BGRA with straight (not premultiplied) alpha.
 - Every image change is undoable; history stores only changed regions.
 - Test first in Core, IO and Tools. UI tasks need a real screenshot.
+- Prose (app text, errors, comments, docs, commits, reports) follows the unslop skill: plain words, concrete facts, no filler or hype.
 - Commits: no AI attribution, no `--no-verify`. One worktree and branch per agent. Only the coordinator merges to master.
 
 ## Review Focus
