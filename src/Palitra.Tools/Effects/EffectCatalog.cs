@@ -9,7 +9,9 @@ public static class EffectCatalog
         new MotionBlur(),
         PathBlur.Radial(),
         PathBlur.Zoom(),
+        new AddNoise(),
         new Median(),
+        new ReduceNoise(),
         new Sharpen(),
     ];
 }
