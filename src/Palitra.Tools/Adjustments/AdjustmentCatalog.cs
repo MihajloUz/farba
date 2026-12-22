@@ -23,6 +23,7 @@ public static class AdjustmentCatalog
                 return ColorMath.Lookup(ColorMath.Table(v => factor * (v - 128) + 128 + add));
             }),
         Curves.Create(),
+        Exposure.Create(),
         HueSaturation.Create(),
         InvertAlpha.Create(),
         new SliderAdjustment("invert-colors", "Invert colors", [],
