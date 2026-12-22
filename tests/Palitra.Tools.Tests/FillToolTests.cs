@@ -224,3 +224,54 @@ public class FillToolTests
         Assert.Equal(100, Reds);
     }
 }
+
+public class FillAgainstReferenceTests
+{
+    [Theory]
+    [InlineData(FloodMode.Contiguous, false)]
+    [InlineData(FloodMode.Contiguous, true)]
+    [InlineData(FloodMode.Global, false)]
+    [InlineData(FloodMode.Global, true)]
+    public void Fill_matches_a_plain_flood_on_noise(FloodMode mode, bool selected)
+    {
+        var random = new Random(7);
+        var c = new Canvas(150, 130);
+        for (int y = 0; y < 130; y++)
+            for (int x = 0; x < 150; x++)
+                c.Surface[x, y] = random.Next(10) < 7 ? Canvas.White : Canvas.Black;
+        c.Surface[70, 60] = Canvas.White;
+        if (selected) c.Select((x, y) => x > 20 && x < 130 && y > 10 && y < 120 ? (byte)255 : (byte)0);
+        c.Context.Primary = Canvas.Red;
+        c.Context.Tolerance = 0;
+        c.Context.FloodMode = mode;
+
+        bool Open(int x, int y) =>
+            x >= 0 && y >= 0 && x < 150 && y < 130 && c.Surface[x, y] == Canvas.White
+            && c.Document.Selection.Coverage(x, y) > 0;
+        var expected = new HashSet<(int, int)>();
+        if (mode == FloodMode.Global)
+        {
+            for (int y = 0; y < 130; y++)
+                for (int x = 0; x < 150; x++)
+                    if (Open(x, y)) expected.Add((x, y));
+        }
+        else
+        {
+            var queue = new Queue<(int X, int Y)>([(70, 60)]);
+            while (queue.TryDequeue(out var p))
+            {
+                if (!Open(p.X, p.Y) || !expected.Add(p)) continue;
+                queue.Enqueue((p.X - 1, p.Y));
+                queue.Enqueue((p.X + 1, p.Y));
+                queue.Enqueue((p.X, p.Y - 1));
+                queue.Enqueue((p.X, p.Y + 1));
+            }
+        }
+
+        new FillTool(c.Context).PointerDown(Canvas.At(70.5, 60.5));
+
+        for (int y = 0; y < 130; y++)
+            for (int x = 0; x < 150; x++)
+                Assert.Equal(expected.Contains((x, y)), c.Surface[x, y] == Canvas.Red);
+    }
+}

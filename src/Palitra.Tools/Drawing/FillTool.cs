@@ -13,6 +13,7 @@ public sealed class FillTool(ToolContext context) : ITool
         public required Document Document;
         public required IEditTransaction Edit;
         public required Surface Original;
+        public required byte[] Mask;
         public Surface? Image;
         public int X, Y;
         public bool Secondary, Flip;
@@ -40,6 +41,7 @@ public sealed class FillTool(ToolContext context) : ITool
         _live = new Live
         {
             Document = document, Edit = edit, Original = target.Clone(),
+            Mask = new byte[target.Width * target.Height],
             X = x, Y = y, Secondary = input.Secondary, Flip = input.Shift,
         };
         context.ColorsChanged += Refresh;
@@ -65,35 +67,72 @@ public sealed class FillTool(ToolContext context) : ITool
         live.Settings = FillSettings;
         var target = live.Edit.Target;
 
-        var old = live.Painted;
-        if (!old.IsEmpty)
-        {
-            live.Edit.Touch(old);
-            for (int y = old.Y; y < old.Y + old.Height; y++)
-                live.Original.Row(y).Slice(old.X, old.Width).CopyTo(target.Row(y)[old.X..]);
-        }
-
         var source = live.Original;
         if (context.SampleSource == SampleSource.Image)
             source = live.Image ??= Composite.Area(live.Document, new RectI(0, 0, target.Width, target.Height));
 
         var mode = context.FloodMode;
         if (live.Flip) mode = mode == FloodMode.Global ? FloodMode.Contiguous : FloodMode.Global;
-        Func<int, int, byte> coverage = live.Document.Selection.Coverage;
-        var (mask, bounds) = FloodFill.Find(source, coverage, live.X, live.Y, context.Tolerance, mode);
-        live.Painted = bounds;
-        if (bounds.IsEmpty) return;
+        var selection = live.Document.Selection;
+        var (bounds, filled) = FloodFill.Find(
+            source, selection, live.X, live.Y, context.Tolerance, mode, live.Mask);
 
-        live.Edit.Touch(bounds);
+        var old = live.Painted;
+        live.Painted = bounds;
+        var changed = old.Union(bounds);
+        if (changed.IsEmpty) return;
+        live.Edit.Touch(changed);
+        Repaint(live, selection, old, bounds, filled);
+    }
+
+    /// <summary>Puts the old fill back and paints the new one, rows in parallel.</summary>
+    private void Repaint(Live live, Selection selection, RectI old, RectI bounds, byte filled)
+    {
+        var target = live.Edit.Target;
+        var color = live.Secondary ? context.Secondary : context.Primary;
         var paint = ColorPaint.For(context, live.Secondary);
-        for (int y = bounds.Y; y < bounds.Y + bounds.Height; y++)
+        // At full strength these leave nothing of the old pixel, so a run is one block write.
+        bool solid = selection.IsEmpty && (context.Overwrite || color.A == 255);
+        var changed = old.Union(bounds);
+
+        Parallel.For(changed.Y, changed.Y + changed.Height, y =>
         {
             var row = target.Row(y);
             var before = live.Original.Row(y);
-            for (int x = bounds.X; x < bounds.X + bounds.Width; x++)
-                if (mask[y * target.Width + x])
-                    row[x] = paint(before[x], coverage(x, y) / 255f);
-        }
+            if (y >= old.Y && y < old.Y + old.Height)
+                before.Slice(old.X, old.Width).CopyTo(row[old.X..]);
+            if (y < bounds.Y || y >= bounds.Y + bounds.Height) return;
+
+            var mask = live.Mask.AsSpan(y * target.Width, target.Width);
+            int end = bounds.X + bounds.Width;
+            for (int x = bounds.X; x < end;)
+            {
+                int start = mask[x..end].IndexOf(filled);
+                if (start < 0) break;
+                x += start;
+                int length = mask[x..end].IndexOfAnyExcept(filled);
+                if (length < 0) length = end - x;
+
+                if (solid) row.Slice(x, length).Fill(color);
+                else
+                {
+                    // Neighbors are often identical, so the last blend is reused.
+                    Bgra under = default, result = default;
+                    int lastCoverage = -1;
+                    for (int i = x; i < x + length; i++)
+                    {
+                        int coverage = selection.Coverage(i, y);
+                        if (coverage != lastCoverage || before[i] != under)
+                        {
+                            (under, lastCoverage) = (before[i], coverage);
+                            result = paint(under, coverage / 255f);
+                        }
+                        row[i] = result;
+                    }
+                }
+                x += length;
+            }
+        });
     }
 
     public bool Nudge(int dx, int dy)
