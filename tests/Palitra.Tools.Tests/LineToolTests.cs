@@ -175,4 +175,58 @@ public class LineToolTests
         Assert.Null(_tool.Overlay);
         Assert.Equal(0, _canvas.Edits);
     }
+
+    public static TheoryData<double, double> ShortLines
+    {
+        get
+        {
+            var data = new TheoryData<double, double>();
+            foreach (double zoom in new[] { 0.25, 1, 4 })
+                foreach (double screenLength in new[] { 4.0, 14, 20, 23 })
+                    data.Add(zoom, screenLength);
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ShortLines))]
+    public void Either_end_of_a_short_line_can_be_dragged(double imagePixelsPerScreenPixel, double screenLength)
+    {
+        _canvas.Context.ImagePixelsPerScreenPixel = imagePixelsPerScreenPixel;
+        double length = screenLength * imagePixelsPerScreenPixel;
+
+        foreach (var (dx, dy) in new[] { (1.0, 0.0), (-0.707, -0.707), (0.707, 0.707) })
+            foreach (int end in new[] { 0, 3 })
+            {
+                _tool.Cancel();
+                Drag(50, 40, 50 + dx * Math.Max(length, 2), 40 + dy * Math.Max(length, 2));
+                var before = Enumerable.Range(0, 4).Select(Nub).ToArray();
+
+                Drag(before[end].X, before[end].Y, before[end].X, before[end].Y + 9);
+
+                for (int i = 0; i < 4; i++)
+                    Assert.Equal(before[i].Y + (i == end ? 9 : 0), Nub(i).Y, 6);
+            }
+    }
+
+    [Theory]
+    [MemberData(nameof(ShortLines))]
+    public void Move_handle_stays_clear_of_every_nub(double imagePixelsPerScreenPixel, double screenLength)
+    {
+        _canvas.Context.ImagePixelsPerScreenPixel = imagePixelsPerScreenPixel;
+        double length = Math.Max(screenLength * imagePixelsPerScreenPixel, 2);
+
+        foreach (var (dx, dy) in new[] { (1.0, 0.0), (-0.707, -0.707), (0.707, 0.707), (0, -1) })
+        {
+            _tool.Cancel();
+            Drag(50, 40, 50 + dx * length, 40 + dy * length);
+            var handle = _tool.Overlay!.Handles.Single(h => h.Kind == HandleKind.Move);
+
+            for (int i = 0; i < 4; i++)
+                Assert.True(
+                    Math.Max(Math.Abs(Nub(i).X - handle.X), Math.Abs(Nub(i).Y - handle.Y))
+                        > 16 * imagePixelsPerScreenPixel - 1e-6,
+                    $"handle covers nub {i} going ({dx}, {dy})");
+        }
+    }
 }

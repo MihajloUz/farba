@@ -141,9 +141,12 @@ public sealed class LineTool(ToolContext context) : ITool
 
         if (!input.Secondary)
         {
-            for (int i = 0; i < line.Points.Length; i++)
-                if (Near(line.Points[i]))
-                    return Start(Gesture.Nub, i);
+            // The nearest nub in reach. On a short line several are, so the ends come first
+            // and win ties.
+            int[] order = [3, 0, 2, 1];
+            var reached = order.Where(i => Near(line.Points[i])).ToList();
+            if (reached.Count > 0)
+                return Start(Gesture.Nub, reached.MinBy(i => Squared(line.Points[i], input.X, input.Y)));
             return Near(MoveHandle(line)) ? Start(Gesture.Move) : null;
         }
 
@@ -153,11 +156,33 @@ public sealed class LineTool(ToolContext context) : ITool
         return close ? Start(Gesture.Rotate) : null;
     }
 
-    /// <summary>Beside the end of the line, out of the way of the last nub.</summary>
+    private static double Squared((double X, double Y) p, double x, double y) =>
+        (p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y);
+
+    /// <summary>
+    /// Past the end of the line, in the direction it is heading, and further out if a bent
+    /// line still has a nub there.
+    /// </summary>
     private (double X, double Y) MoveHandle(Line line)
     {
-        double offset = MoveOffset * context.ImagePixelsPerScreenPixel;
-        return (line.Points[3].X + offset, line.Points[3].Y + offset);
+        var end = line.Points[3];
+        double dx = 1, dy = 1;
+        for (int i = 2; i >= 0; i--)
+        {
+            (dx, dy) = (end.X - line.Points[i].X, end.Y - line.Points[i].Y);
+            if (dx != 0 || dy != 0) break;
+        }
+        double length = Math.Sqrt(dx * dx + dy * dy);
+        (dx, dy) = length == 0 ? (1, 0) : (dx / length, dy / length);
+
+        double screen = context.ImagePixelsPerScreenPixel;
+        for (double distance = MoveOffset * 1.5 * screen; ; distance += Reach * screen)
+        {
+            var at = (X: end.X + dx * distance, Y: end.Y + dy * distance);
+            bool clear = line.Points.All(p =>
+                Math.Max(Math.Abs(p.X - at.X), Math.Abs(p.Y - at.Y)) > 2 * Reach * screen);
+            if (clear) return at;
+        }
     }
 
     private static (double X, double Y) Middle((double X, double Y)[] points) =>
