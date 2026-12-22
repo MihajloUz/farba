@@ -10,6 +10,7 @@ internal static class NativeFormat
 {
     private const int Version = 1;
     private const int MaxLayers = 1000;
+    private const long MaxLayerPixels = 1_000_000_000;
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -33,7 +34,7 @@ internal static class NativeFormat
             layers[i] = new LayerEntry(layer.Name, layer.Visible, layer.Opacity, layer.BlendMode, file);
             // PNG data is already compressed.
             using var entry = zip.CreateEntry(file, CompressionLevel.NoCompression).Open();
-            entry.Write(Png.Encode(layer.Surface));
+            entry.Write(Raster.EncodePng(layer.Surface));
         }
 
         using var manifest = zip.CreateEntry("manifest.json").Open();
@@ -57,12 +58,15 @@ internal static class NativeFormat
             || manifest.ActiveLayer < 0 || manifest.ActiveLayer >= entries.Length)
             throw Damaged();
 
+        if ((long)width * height * entries.Length > MaxLayerPixels)
+            throw new ImageFormatException("Its layers hold too many pixels in total.");
+
         long largestPng = (long)width * height * 8 + (1 << 20);
         var layers = entries.Select(entry =>
         {
             if (entry is not { Name: not null, File: not null } || !Enum.IsDefined(entry.BlendMode))
                 throw Damaged();
-            var surface = Png.Decode(Bytes(zip, entry.File, largestPng));
+            var surface = Raster.Decode(Bytes(zip, entry.File, largestPng));
             if (surface is null || surface.Width != width || surface.Height != height) throw Damaged();
             return new Layer(entry.Name, surface)
             {
@@ -75,15 +79,23 @@ internal static class NativeFormat
         return new Document(width, height, layers) { ActiveLayerIndex = manifest.ActiveLayer };
     }
 
-    /// <summary>Reads one entry, refusing sizes no real file would have.</summary>
+    /// <summary>
+    /// Reads one entry, refusing sizes no real file would have. Memory grows with the data
+    /// actually present, not with the length the zip claims.
+    /// </summary>
     private static byte[] Bytes(ZipArchive zip, string name, long limit)
     {
-        var entry = zip.GetEntry(name);
-        if (entry is null || entry.Length > Math.Min(limit, Array.MaxLength)) throw Damaged();
-        var bytes = new byte[entry.Length];
+        var entry = zip.GetEntry(name) ?? throw Damaged();
+        limit = Math.Min(limit, Array.MaxLength);
         using var stream = entry.Open();
-        stream.ReadExactly(bytes);
-        return bytes;
+        using var bytes = new MemoryStream();
+        var buffer = new byte[81920];
+        for (int read; (read = stream.Read(buffer)) > 0;)
+        {
+            if (bytes.Length + read > limit) throw Damaged();
+            bytes.Write(buffer, 0, read);
+        }
+        return bytes.ToArray();
     }
 
     private static InvalidDataException Damaged() => new("Damaged Palitra file.");

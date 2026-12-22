@@ -3,7 +3,25 @@ using Palitra.Core;
 
 namespace Palitra.IO;
 
-public sealed record SaveOptions;
+public sealed record SaveOptions
+{
+    private readonly int _quality = 95;
+
+    /// <summary>1 to 100, for JPEG and lossy WebP.</summary>
+    public int Quality
+    {
+        get => _quality;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 100);
+            _quality = value;
+        }
+    }
+
+    /// <summary>Writes WebP without losing any detail.</summary>
+    public bool Lossless { get; init; }
+}
 
 public static class ImageFile
 {
@@ -18,7 +36,7 @@ public static class ImageFile
     {
         var name = Path.GetFileName(path);
         using var stream = File.OpenRead(path);
-        Span<byte> start = stackalloc byte[8];
+        Span<byte> start = stackalloc byte[12];
         start = start[..stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
         stream.Position = 0;
 
@@ -39,13 +57,13 @@ public static class ImageFile
             }
         }
 
-        if (!start.StartsWith(PngSignature))
+        if (!IsRaster(start))
             throw new ImageFormatException($"{name} is not an image format Palitra can open.");
 
         if (stream.Length > Array.MaxLength) throw new ImageFormatException($"{name} is too large to open.");
         var bytes = new byte[stream.Length];
         stream.ReadExactly(bytes);
-        var surface = Png.Decode(bytes) ?? throw new ImageFormatException(damaged);
+        var surface = Raster.Decode(bytes) ?? throw new ImageFormatException(damaged);
         return new Document(surface.Width, surface.Height, [new Layer("Background", surface)]);
     }
 
@@ -56,20 +74,18 @@ public static class ImageFile
     public static void Save(Document document, string path, SaveOptions options)
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
-        switch (extension)
+        Action<Stream> write = extension switch
         {
-            case ".palitra":
-                AtomicFile.Write(path, stream => NativeFormat.Write(document, stream));
-                break;
-            case ".png":
-                var flat = Flatten(document);
-                AtomicFile.Write(path, stream => stream.Write(Png.Encode(flat)));
-                break;
-            default:
-                throw new ImageFormatException(
-                    $"Palitra cannot save {(extension.Length > 0 ? extension : "files without an extension")}. "
-                    + "Use .png or .palitra.");
-        }
+            ".palitra" => stream => NativeFormat.Write(document, stream),
+            ".png" => stream => stream.Write(Raster.EncodePng(Flatten(document))),
+            ".jpg" or ".jpeg" => stream => stream.Write(Raster.EncodeJpeg(OnWhite(document), options.Quality)),
+            ".bmp" => stream => Raster.WriteBmp(OnWhite(document), stream),
+            ".webp" => stream => stream.Write(Raster.EncodeWebp(Flatten(document), options.Quality, options.Lossless)),
+            _ => throw new ImageFormatException(
+                $"Palitra cannot save {(extension.Length > 0 ? extension + " files" : "a file without an extension")}. "
+                + "Use .palitra, .png, .jpg, .bmp or .webp."),
+        };
+        AtomicFile.Write(path, write);
         document.MarkSaved();
     }
 
@@ -82,5 +98,26 @@ public static class ImageFile
         var flat = new Surface(document.Width, document.Height);
         Compositor.Render(document, new RectI(0, 0, document.Width, document.Height), flat);
         return flat;
+    }
+
+    private static bool IsRaster(ReadOnlySpan<byte> start) =>
+        start.StartsWith(PngSignature)
+        || start.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])
+        || start.StartsWith("BM"u8)
+        || (start.Length >= 12 && start.StartsWith("RIFF"u8) && start[8..].StartsWith("WEBP"u8));
+
+    /// <summary>For formats without transparency.</summary>
+    private static Surface OnWhite(Document document)
+    {
+        var flat = Flatten(document);
+        var result = new Surface(flat.Width, flat.Height);
+        var white = new Bgra(255, 255, 255, 255);
+        for (int y = 0; y < flat.Height; y++)
+        {
+            var from = flat.Row(y);
+            var to = result.Row(y);
+            for (int x = 0; x < to.Length; x++) to[x] = Blending.Blend(white, from[x], BlendMode.Normal, 255);
+        }
+        return result;
     }
 }
