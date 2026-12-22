@@ -18,7 +18,7 @@ public sealed class FillTool(ToolContext context) : ITool
         public int X, Y;
         public bool Secondary, Flip;
         public RectI Painted;
-        public (int, FloodMode, SampleSource, ToleranceAlpha, bool) Settings;
+        public (int, FloodMode, SampleSource, ToleranceAlpha, bool, BlendMode) Settings;
     }
 
     private Live? _live;
@@ -52,8 +52,9 @@ public sealed class FillTool(ToolContext context) : ITool
     public void PointerMove(ToolInput input) { }
     public void PointerUp(ToolInput input) { }
 
-    private (int, FloodMode, SampleSource, ToleranceAlpha, bool) FillSettings =>
-        (context.Tolerance, context.FloodMode, context.SampleSource, context.ToleranceAlpha, context.Overwrite);
+    private (int, FloodMode, SampleSource, ToleranceAlpha, bool, BlendMode) FillSettings =>
+        (context.Tolerance, context.FloodMode, context.SampleSource, context.ToleranceAlpha,
+            context.Overwrite, context.BlendMode);
 
     private void OnSettingsChanged()
     {
@@ -75,7 +76,7 @@ public sealed class FillTool(ToolContext context) : ITool
         if (live.Flip) mode = mode == FloodMode.Global ? FloodMode.Contiguous : FloodMode.Global;
         var selection = live.Document.Selection;
         var (bounds, filled) = FloodFill.Find(
-            source, selection, live.X, live.Y, context.Tolerance, mode, live.Mask);
+            source, selection, live.X, live.Y, context.Tolerance, context.ToleranceAlpha, mode, live.Mask);
 
         var old = live.Painted;
         live.Painted = bounds;
@@ -92,7 +93,8 @@ public sealed class FillTool(ToolContext context) : ITool
         var color = live.Secondary ? context.Secondary : context.Primary;
         var paint = ColorPaint.For(context, live.Secondary);
         // At full strength these leave nothing of the old pixel, so a run is one block write.
-        bool solid = selection.IsEmpty && (context.Overwrite || color.A == 255);
+        bool solid = selection.IsEmpty
+            && (context.Overwrite || (color.A == 255 && context.BlendMode == BlendMode.Normal));
         var changed = old.Union(bounds);
 
         Parallel.For(changed.Y, changed.Y + changed.Height, y =>

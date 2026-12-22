@@ -14,30 +14,37 @@ internal static class FloodFill
     /// </summary>
     public static (RectI Bounds, byte Filled) Find(
         Surface source, Selection selection, int seedX, int seedY,
-        int tolerance, FloodMode mode, byte[] mask)
+        int tolerance, ToleranceAlpha alpha, FloodMode mode, byte[] mask)
     {
         int width = source.Width, height = source.Height;
         var area = selection.IsEmpty ? new RectI(0, 0, width, height) : selection.Bounds;
         if (area.Intersect(new RectI(seedX, seedY, 1, 1)).IsEmpty || selection.Coverage(seedX, seedY) == 0)
             return default;
 
-        MarkMatches(source, selection, area, source[seedX, seedY], tolerance, mask);
+        MarkMatches(source, selection, area, source[seedX, seedY], tolerance, alpha, mask);
         if (mode == FloodMode.Global) return (BoundsOf(mask, width, area, Match), Match);
         return (Spread(mask, width, area, seedX, seedY), Reached);
     }
 
     /// <summary>Compares every pixel with the seed, rows in parallel.</summary>
     private static void MarkMatches(
-        Surface source, Selection selection, RectI area, Bgra seed, int tolerance, byte[] mask)
+        Surface source, Selection selection, RectI area, Bgra seed,
+        int tolerance, ToleranceAlpha alpha, byte[] mask)
     {
-        // Tolerance is a percentage of the full channel range, compared premultiplied,
-        // so fully transparent pixels match each other. Both sides are scaled by 255.
+        // Tolerance is a percentage of the full channel range. Premultiplied comparison makes
+        // fully transparent pixels match each other; straight compares the stored values.
+        // Both sides are scaled by 255.
         int limit = Math.Clamp(tolerance, 0, 100) * 255 * 255 / 100;
-        bool Matches(Bgra p) =>
-            Math.Abs(p.A - seed.A) * 255 <= limit
-            && Math.Abs(p.B * p.A - seed.B * seed.A) <= limit
-            && Math.Abs(p.G * p.A - seed.G * seed.A) <= limit
-            && Math.Abs(p.R * p.A - seed.R * seed.A) <= limit;
+        bool straight = alpha == ToleranceAlpha.Straight;
+        int seedWeight = straight ? 255 : seed.A;
+        bool Matches(Bgra p)
+        {
+            int weight = straight ? 255 : p.A;
+            return Math.Abs(p.A - seed.A) * 255 <= limit
+                && Math.Abs(p.B * weight - seed.B * seedWeight) <= limit
+                && Math.Abs(p.G * weight - seed.G * seedWeight) <= limit
+                && Math.Abs(p.R * weight - seed.R * seedWeight) <= limit;
+        }
 
         bool selected = !selection.IsEmpty;
         Parallel.For(area.Y, area.Y + area.Height, y =>
