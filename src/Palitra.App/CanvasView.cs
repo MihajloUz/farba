@@ -332,6 +332,9 @@ public sealed class CanvasView : Control
         }
     }
 
+    /// <summary>A mouse reports half pressure, which would halve a pressure-sized brush.</summary>
+    public static float Pressure(PointerType type, float reported) => type == PointerType.Pen ? reported : 1;
+
     private ToolInput Input(PointerEventArgs e, bool secondary, int clicks = 1)
     {
         var point = e.GetCurrentPoint(this);
@@ -339,7 +342,7 @@ public sealed class CanvasView : Control
         var keys = e.KeyModifiers;
         return new ToolInput(image.X, image.Y, secondary,
             keys.HasFlag(KeyModifiers.Control), keys.HasFlag(KeyModifiers.Shift), keys.HasFlag(KeyModifiers.Alt),
-            point.Properties.Pressure, clicks,
+            Pressure(e.Pointer.Type, point.Properties.Pressure), clicks,
             point.Properties is { IsLeftButtonPressed: true, IsRightButtonPressed: true });
     }
 

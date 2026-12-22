@@ -154,8 +154,9 @@ public class CanvasTests
     private sealed class RecordingTool : ITool
     {
         public List<string> Events { get; } = [];
+        public List<float> Pressures { get; } = [];
         public string Id => "brush";
-        public void PointerDown(ToolInput input) => Events.Add($"down {input.Secondary}");
+        public void PointerDown(ToolInput input) { Events.Add($"down {input.Secondary}"); Pressures.Add(input.Pressure); }
         public void PointerMove(ToolInput input) => Events.Add(input.BothButtons ? "move both" : "move");
         public void PointerUp(ToolInput input) => Events.Add("up");
         public void Cancel() { Events.Add("cancel"); Live = false; }
@@ -206,6 +207,22 @@ public class CanvasTests
 
         Assert.Equal(new RectI(10, 10, 5, 7), rig.Window.Canvas.Refresh());
     });
+
+    [Fact]
+    public Task A_mouse_presses_at_full_strength() => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        rig.Window.MouseDown(Middle(rig), MouseButton.Left);
+        rig.Window.MouseUp(Middle(rig), MouseButton.Left);
+        Assert.Equal([1f], tool.Pressures);
+    });
+
+    [Theory]
+    [InlineData(PointerType.Mouse, 0.5f, 1f)]
+    [InlineData(PointerType.Touch, 0.5f, 1f)]
+    [InlineData(PointerType.Pen, 0.25f, 0.25f)]
+    public void Only_a_pen_reports_pressure(PointerType type, float reported, float expected) =>
+        Assert.Equal(expected, CanvasView.Pressure(type, reported));
 
     [Fact]
     public Task A_second_button_during_a_drag_is_reported_as_a_move() => Ui.Run(() =>
