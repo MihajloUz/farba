@@ -84,6 +84,47 @@ sealed class ImageFormatException : Exception
   `Save` and `Load` use the same check, so a file that saves also opens. Past a
   limit, `Save` throws `ImageFormatException` and writes nothing.
 
+## Adjustments (`Palitra.Tools.Adjustments`)
+```csharp
+record AdjustmentSetting(string Id, string Label, double Minimum, double Maximum,
+                         double Default, double Step, string? LinkGroup = null)
+abstract record AdjustmentParameters
+record SliderValues : AdjustmentParameters        // double this[string id]; SliderValues With(string id, double value)
+record LevelsChannel(byte InputBlack, byte InputWhite, double Gamma, byte OutputBlack, byte OutputWhite)
+record LevelsSettings(LevelsChannel Rgb, LevelsChannel Red, LevelsChannel Green, LevelsChannel Blue) : AdjustmentParameters
+record CurvePoint(byte Input, byte Output)
+enum CurvesMode { Luminosity, Rgb }
+record CurvesSettings(CurvesMode Mode, IReadOnlyList<CurvePoint> Luminosity, IReadOnlyList<CurvePoint> Red,
+                      IReadOnlyList<CurvePoint> Green, IReadOnlyList<CurvePoint> Blue) : AdjustmentParameters
+
+delegate void RowTransform(ReadOnlySpan<Bgra> source, Span<Bgra> result)   // thread-safe
+sealed class Histogram { int[] Red, Green, Blue, Luminosity }              // 256 counts each
+
+interface IAdjustment { string Id; string Name; IReadOnlyList<AdjustmentSetting> Settings;
+                        AdjustmentParameters Defaults; bool HasDialog;
+                        RowTransform Prepare(AdjustmentParameters parameters, Histogram histogram) }
+static class AdjustmentCatalog { IReadOnlyList<IAdjustment> All }           // menu order
+
+sealed class AdjustmentSession : IDisposable {
+  AdjustmentSession(Document document, IAdjustment adjustment)   // applies Defaults to the active layer
+  AdjustmentParameters Parameters { get; set; }                  // reapplies from the original pixels
+  Histogram Histogram { get; }                                   // selected visible pixels of the original
+  bool IsActive { get; }
+  void Finish()                                                  // one undo step, or none without a change
+  void Cancel()                                                  // exact restore; so does Dispose before Finish
+}
+```
+- A session is not an `ITool`. The app calls the active tool's `Finish` before
+  creating one, keeps the dialog modal, and calls `Cancel` on Undo.
+- The setter runs at once on the calling thread. The app sends only the latest
+  slider value and does not queue the ones in between.
+- If the document ends the edit from outside (undo, another `BeginEdit`), the
+  session becomes inactive. The setter, `Finish` and `Cancel` then do nothing.
+- A partial selection mixes original and result by coverage.
+- Slider values are clamped to their range, and a missing or NaN value means the
+  default. Passing another kind of parameters throws `ArgumentException`.
+- Defaults change nothing, except posterize (16 steps) and sepia (100).
+
 ## History
 - `Entries` lists every step, oldest first. Those from `Position` on are undone.
 - `CanUndo`, `CanRedo` and the `Changed` event drive the History panel.
