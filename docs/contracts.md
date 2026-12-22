@@ -145,6 +145,41 @@ When a second button goes down or up during a drag, the app sends `PointerMove`
 with the new `BothButtons` value. `PointerDown` and `PointerUp` belong to the
 button that started the drag.
 
+## Milestone 2 tools
+Ids: `shapes`, `line`, `text`, `gradient`, `clone-stamp`, `recolor`.
+
+- Shapes, line, text and gradient keep a live edit until `Finish`. Clone stamp
+  and recolor commit one step per stroke, like the brush.
+- The button that starts a drag gives the main color. `Outline` and `Filled` use
+  it. `Both` uses it for the outline and the other color for the fill.
+- The shortcuts `,` `.` `/` (start cap, dash, end cap) and `A` / `Shift+A` (next
+  and previous shape) only change `ToolContext`; the app handles them.
+- Arrow keys during a right drag reach the tool as `Nudge` and rotate.
+- `ToolOverlay` adds `OpenOutline`, `Caret` and `Highlights`.
+
+### Text
+The text tool is an `ITextTool`. It owns the string, the caret and the
+selection, and it measures and draws the glyphs (SkiaSharp, in Tools).
+
+While `IsEditing`, the app:
+- sends typed and pasted text to `TypeText`;
+- sends arrows, Home, End, Backspace, Delete, Enter and Ctrl+A to `KeyPress`
+  with the Ctrl and Shift state, and does not `Nudge`;
+- runs no single-key tool shortcuts and no Space panning;
+- treats Enter as a new line, not `Finish`. Esc still finishes;
+- implements copy as reading `SelectedText`, and cut as that followed by
+  `KeyPress(Delete)`.
+
+`Undo` while editing text cancels the whole live edit, as with the other tools.
+
+Known limits of the text tool in milestone 2. It does not shape text, which SkiaSharp.HarfBuzz
+would likely fix in milestone 3:
+
+- Emoji are drawn in one color.
+- A joined emoji, such as a family, shows as its separate people. The caret and Delete still
+  treat it as one character.
+- A skin tone the font cannot draw is left off.
+
 ## Milestones
 Every `?` in `docs/parity.md` is confirmed at the proposed number. The three
 `no` items stay out.
