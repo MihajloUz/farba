@@ -13,12 +13,35 @@ public sealed partial class MainWindow
 {
     private readonly Dictionary<string, Command> _commands = [];
 
+    // Kept inside the app: the system clipboard has no format for a selection outline.
+    private SelectionMask? _copiedSelection;
+
+    private void CopySelection()
+    {
+        var selection = ActiveDocument.Selection;
+        if (selection.IsEmpty) return;
+        var mask = new SelectionMask(ActiveDocument.Width, ActiveDocument.Height);
+        for (var y = 0; y < mask.Height; y++)
+            for (var x = 0; x < mask.Width; x++) mask[x, y] = selection.Coverage(x, y);
+        _copiedSelection = mask;
+    }
+
+    private void PasteSelection(Document document, CombineMode mode)
+    {
+        if (_copiedSelection is not { } copied) return;
+        var mask = new SelectionMask(document.Width, document.Height);
+        for (var y = 0; y < Math.Min(mask.Height, copied.Height); y++)
+            for (var x = 0; x < Math.Min(mask.Width, copied.Width); x++) mask[x, y] = copied[x, y];
+        document.Select(mask, mode);
+    }
+
     /// <summary>
     /// These change neither the document nor the selection, so a live edit stays adjustable:
     /// X recolors a live fill. Anything not listed commits the edit first.
     /// </summary>
     private static readonly HashSet<string> LeavesEditOpen =
     [
+        "edit.copySelection",
         "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
         "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
         "view.themeSystem", "view.themeLight", "view.themeDark",
@@ -65,6 +88,13 @@ public sealed partial class MainWindow
         Edit("edit.paste", "_Paste", () => Paste(false), G(K.V, C), G(K.Insert, S));
         Edit("edit.pasteLayer", "Paste as new _layer", () => Paste(true), G(K.V, C | S));
         Edit("edit.pasteImage", "Paste as new _image", PasteAsImage, G(K.V, C | A));
+        Look("edit.copySelection", "Copy selection outline", CopySelection, G(K.C, C | A | S));
+        foreach (var mode in Enum.GetValues<CombineMode>())
+        {
+            var id = "edit.pasteSelection" + (mode == CombineMode.Replace ? "" : "." + mode.ToString().ToLowerInvariant());
+            KeyGesture[] keys = mode == CombineMode.Replace ? [G(K.V, C | A | S)] : [];
+            Op(id, mode.ToString(), d => PasteSelection(d, mode), keys);
+        }
         Op("edit.erase", "_Erase selection", d => d.EraseSelection(default), G(K.Delete));
         Op("edit.fill", "_Fill selection", d => d.FillSelection(Context.Primary), G(K.Back));
         Op("edit.fillSecondary", "Fill with secondary color", d => d.FillSelection(Context.Secondary), G(K.Back, S));
