@@ -156,11 +156,12 @@ public class CanvasTests
         public List<string> Events { get; } = [];
         public List<float> Pressures { get; } = [];
         public string Id => "brush";
-        public void PointerDown(ToolInput input) { Events.Add($"down {input.Secondary}"); Pressures.Add(input.Pressure); }
+        public void PointerDown(ToolInput input) { Events.Add($"down {input.Secondary}"); Pressures.Add(input.Pressure); if (Broken) throw new InvalidOperationException("The tool broke."); }
         public void PointerMove(ToolInput input) => Events.Add(input.BothButtons ? "move both" : "move");
         public void PointerUp(ToolInput input) => Events.Add("up");
         public void Cancel() { Events.Add("cancel"); Live = false; }
         public bool Live { get; set; }
+        public bool Broken { get; set; }
         public bool HasLiveEdit => Live;
         public void Finish() { if (Live) Events.Add("finish"); Live = false; }
         public bool Nudge(int dx, int dy) { Events.Add($"nudge {dx} {dy}"); return true; }
@@ -206,6 +207,19 @@ public class CanvasTests
         rig.Window.Canvas.Invalidate(new RectI(10, 10, 5, 7));
 
         Assert.Equal(new RectI(10, 10, 5, 7), rig.Window.Canvas.Refresh());
+    });
+
+    [Fact]
+    public Task A_tool_that_fails_is_reported_and_the_work_survives() => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        tool.Broken = true;
+        rig.Window.MouseDown(Middle(rig), MouseButton.Left);
+        rig.Window.MouseUp(Middle(rig), MouseButton.Left);
+
+        Assert.Contains("The tool broke.", Assert.Single(rig.Dialogs.Errors));
+        Assert.Equal(["down False", "cancel"], tool.Events);
+        Assert.True(rig.Window.IsVisible);
     });
 
     [Fact]

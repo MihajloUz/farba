@@ -34,6 +34,25 @@ public sealed class CanvasView : Control
     public event Action<Point?>? PointerAt;
     public event Action? ViewChanged;
     public event Action? StrokeEnded;
+    public event Action<Exception>? ToolFailed;
+
+    /// <summary>An error in a tool must not close the app and lose the open images.</summary>
+    private void Use(Action<ITool> call)
+    {
+        if (Tool is not { } tool) return;
+        try
+        {
+            call(tool);
+        }
+        catch (Exception e)
+        {
+            _stroke = MouseButton.None;
+            try { tool.Cancel(); }
+            catch (Exception) { /* The first error is the one to report. */ }
+            ToolFailed?.Invoke(e);
+        }
+        InvalidateVisual();
+    }
 
     public ImageTab? Tab
     {
@@ -352,8 +371,8 @@ public sealed class CanvasView : Control
         // A second button during a drag is reported to the tool as a move.
         if (_tab is not null && Stroking && _zoomStart is null)
         {
-            Tool?.PointerMove(Input(e, _stroke == MouseButton.Right));
-            InvalidateVisual();
+            var input = Input(e, _stroke == MouseButton.Right);
+            Use(t => t.PointerMove(input));
             e.Handled = true;
         }
         if (_tab is null || Stroking || _panning) return;
@@ -372,8 +391,8 @@ public sealed class CanvasView : Control
         else if (Tool is not null)
         {
             _stroke = button;
-            Tool.PointerDown(Input(e, button == MouseButton.Right, e.ClickCount));
-            InvalidateVisual();
+            var input = Input(e, button == MouseButton.Right, e.ClickCount);
+            Use(t => t.PointerDown(input));
         }
         e.Handled = true;
     }
@@ -391,8 +410,8 @@ public sealed class CanvasView : Control
         else if (_zoomStart is not null) InvalidateVisual();
         else if (Stroking)
         {
-            Tool?.PointerMove(Input(e, _stroke == MouseButton.Right));
-            InvalidateVisual();
+            var input = Input(e, _stroke == MouseButton.Right);
+            Use(t => t.PointerMove(input));
         }
     }
 
@@ -408,8 +427,8 @@ public sealed class CanvasView : Control
         if (_tab is null || !Stroking) return;
         if (button != _stroke)
         {
-            if (_zoomStart is null) Tool?.PointerMove(Input(e, _stroke == MouseButton.Right));
-            InvalidateVisual();
+            var held = Input(e, _stroke == MouseButton.Right);
+            if (_zoomStart is null) Use(t => t.PointerMove(held));
             return;
         }
         _stroke = MouseButton.None;
@@ -428,7 +447,8 @@ public sealed class CanvasView : Control
             }
             return;
         }
-        Tool?.PointerUp(Input(e, button == MouseButton.Right));
+        var last = Input(e, button == MouseButton.Right);
+        Use(t => t.PointerUp(last));
         StrokeEnded?.Invoke();
     }
 

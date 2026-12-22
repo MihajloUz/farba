@@ -65,6 +65,7 @@ public sealed partial class MainWindow : Window
         Canvas.ViewChanged += RefreshZoom;
         Context.SettingsChanged += Canvas.InvalidateVisual;
         Canvas.StrokeEnded += AfterStroke;
+        Canvas.ToolFailed += e => Guard(() => _dialogs.ShowError($"The tool stopped with an error. {e.Message}"));
         Context.SettingsChanged += RefreshSoon;
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Bubble);
         // Focus navigation takes Tab and the arrows before they bubble, so they are read on the way down.
