@@ -11,22 +11,18 @@ public class ColorPickerToolTests
     private static readonly Bgra Blue = new(255, 0, 0, 128);
 
     private readonly ToolContext _context = new(new Document(20, 10));
-    private readonly List<RectI> _rendered = [];
 
     public ColorPickerToolTests()
     {
         var layer = _context.Document.Layers[0].Surface;
         layer[2, 2] = Green;
         layer[3, 2] = Blue;
+        _context.Document.AddLayer();
+        _context.Document.ActiveLayerIndex = 0;
+        _context.Document.Layers[1].Surface[2, 2] = Red;
     }
 
-    private ColorPickerTool Tool() => new(_context, area =>
-    {
-        _rendered.Add(area);
-        var pixel = new Surface(area.Width, area.Height);
-        pixel[0, 0] = Red;
-        return pixel;
-    });
+    private ColorPickerTool Tool() => new(_context);
 
     [Fact]
     public void Left_click_sets_the_primary_color()
@@ -78,6 +74,5 @@ public class ColorPickerToolTests
         Tool().PointerDown(At(2.5, 2.5, ctrl: ctrl));
 
         Assert.Equal(Red, _context.Primary);
-        Assert.Equal(new RectI(2, 2, 1, 1), Assert.Single(_rendered));
     }
 }

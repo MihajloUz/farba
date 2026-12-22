@@ -8,7 +8,7 @@ namespace Palitra.Tools.Tests;
 public class PencilToolTests
 {
     private readonly Canvas _canvas = new();
-    private PencilTool Tool() => new(_canvas.Context, _canvas.Begin, _canvas.Coverage);
+    private PencilTool Tool() => new(_canvas.Context);
 
     [Fact]
     public void Fast_stroke_has_no_gaps()
@@ -18,7 +18,7 @@ public class PencilToolTests
         for (int x = 0; x < 20; x++)
             Assert.Contains(Enumerable.Range(0, 10), y => _canvas.Surface[x, y] == Black);
         Assert.Equal(20, _canvas.Count(p => p == Black));
-        Assert.True(Assert.Single(_canvas.Edits).Committed);
+        Assert.Equal(1, _canvas.Edits);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class PencilToolTests
     [Fact]
     public void Stroke_stays_inside_selection()
     {
-        _canvas.Selection = (x, _) => x < 5 ? (byte)255 : (byte)0;
+        _canvas.Select((x, _) => x < 5 ? (byte)255 : (byte)0);
 
         Drag(Tool(), 0.5, 5.5, 19.5, 5.5);
 
@@ -94,16 +94,14 @@ public class PencilToolTests
         tool.PointerUp(At(8.5, 8.5));
 
         Assert.Equal(0, _canvas.Count(p => p != Clear));
-        var edit = Assert.Single(_canvas.Edits);
-        Assert.False(edit.Committed);
-        Assert.True(edit.Disposed);
+        Assert.Equal(0, _canvas.Edits);
     }
 
     [Fact]
     public void Long_strokes_work_across_tiles()
     {
         var canvas = new Canvas(300, 200);
-        var tool = new PencilTool(canvas.Context, canvas.Begin, canvas.Coverage);
+        var tool = new PencilTool(canvas.Context);
 
         Drag(tool, 0.5, 0.5, 299.5, 199.5);
 

@@ -3,10 +3,7 @@ using Palitra.Core;
 namespace Palitra.Tools.Drawing;
 
 /// <summary>One pixel wide, no antialiasing.</summary>
-public sealed class PencilTool(
-    ToolContext context,
-    Func<string, IEditTransaction>? begin = null,
-    Func<int, int, byte>? coverage = null) : StrokeTool(context, begin, coverage)
+public sealed class PencilTool(ToolContext context) : StrokeTool(context)
 {
     public override string Id => "pencil";
     private protected override string EntryName => "Pencil";

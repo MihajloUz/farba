@@ -12,7 +12,7 @@ public class BrushToolTests
         c.Context.BrushSize = size;
         c.Context.Hardness = hardness;
         c.Context.Antialias = antialias;
-        return new BrushTool(c.Context, c.Begin, c.Coverage);
+        return new BrushTool(c.Context);
     }
 
     private static void Click(ITool tool, double x, double y)
@@ -33,7 +33,7 @@ public class BrushToolTests
             double t = i / 1000.0;
             Assert.Equal(Black, c.Surface[(int)(5.5 + 285 * t), (int)(5.5 + 185 * t)]);
         }
-        Assert.True(Assert.Single(c.Edits).Committed);
+        Assert.Equal(1, c.Edits);
     }
 
     [Theory]
@@ -126,7 +126,7 @@ public class BrushToolTests
     public void Stroke_is_clipped_to_canvas_and_selection()
     {
         var c = new Canvas();
-        c.Selection = (x, _) => x < 8 ? (byte)255 : x == 8 ? (byte)128 : (byte)0;
+        c.Select((x, _) => x < 8 ? (byte)255 : x == 8 ? (byte)128 : (byte)0);
 
         Drag(Tool(c, 40), -100, -100, 100, 100);
 
@@ -146,6 +146,6 @@ public class BrushToolTests
         tool.Cancel();
 
         Assert.Equal(0, c.Count(p => p != Clear));
-        Assert.False(Assert.Single(c.Edits).Committed);
+        Assert.Equal(0, c.Edits);
     }
 }

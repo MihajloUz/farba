@@ -2,7 +2,7 @@ using Palitra.Core;
 
 namespace Palitra.Tools.Tests;
 
-/// <summary>A surface plus the transactions a tool opened on it.</summary>
+/// <summary>A real document with one transparent layer, and shortcuts for the tests.</summary>
 internal sealed class Canvas
 {
     public static readonly Bgra Clear = default;
@@ -10,25 +10,30 @@ internal sealed class Canvas
     public static readonly Bgra White = new(255, 255, 255, 255);
     public static readonly Bgra Red = new(0, 0, 255, 255);
 
+    private int _selectionEntries;
+
     public Canvas(int width = 20, int height = 10)
     {
-        Surface = new Surface(width, height);
-        Context = new ToolContext(new Document(width, height)) { Primary = Black, Secondary = Red };
+        Document = new Document(width, height);
+        Context = new ToolContext(Document) { Primary = Black, Secondary = Red };
     }
 
-    public Surface Surface { get; }
+    public Document Document { get; }
     public ToolContext Context { get; }
-    public List<FakeTransaction> Edits { get; } = [];
-    public Func<int, int, byte> Selection { get; set; } = (_, _) => 255;
+    public Surface Surface => Document.Layers[0].Surface;
 
-    public IEditTransaction Begin(string name)
+    /// <summary>History entries made by tools, leaving out the test's own selections.</summary>
+    public int Edits => Document.History.Position - _selectionEntries;
+
+    public void Select(Func<int, int, byte> coverage)
     {
-        var edit = new FakeTransaction(Surface);
-        Edits.Add(edit);
-        return edit;
+        var mask = new SelectionMask(Document.Width, Document.Height);
+        for (int y = 0; y < Document.Height; y++)
+            for (int x = 0; x < Document.Width; x++)
+                mask[x, y] = coverage(x, y);
+        Document.Select(mask, CombineMode.Replace);
+        _selectionEntries++;
     }
-
-    public byte Coverage(int x, int y) => Selection(x, y);
 
     public static ToolInput At(double x, double y, bool secondary = false, bool ctrl = false, bool shift = false) =>
         new(x, y, secondary, ctrl, shift, false, 1);
@@ -47,5 +52,13 @@ internal sealed class Canvas
             foreach (var p in Surface.Row(y))
                 if (match(p)) n++;
         return n;
+    }
+
+    public Bgra[] Pixels()
+    {
+        var all = new Bgra[Surface.Width * Surface.Height];
+        for (int y = 0; y < Surface.Height; y++)
+            Surface.Row(y).CopyTo(all.AsSpan(y * Surface.Width));
+        return all;
     }
 }

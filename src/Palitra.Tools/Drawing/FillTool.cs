@@ -6,20 +6,11 @@ namespace Palitra.Tools.Drawing;
 /// Fills matching pixels. The fill stays adjustable until <see cref="Finish"/>: color,
 /// tolerance and click point can still change.
 /// </summary>
-public sealed class FillTool(
-    ToolContext context,
-    Func<string, IEditTransaction>? begin = null,
-    Func<int, int, byte>? coverage = null,
-    Func<RectI, Surface>? composite = null) : ITool
+public sealed class FillTool(ToolContext context) : ITool
 {
-    private readonly Func<string, IEditTransaction> _begin =
-        begin ?? (name => context.Document.BeginEdit(name));
-    private readonly Func<int, int, byte> _coverage =
-        coverage ?? ((x, y) => context.Document.Selection.Coverage(x, y));
-    private readonly Func<RectI, Surface> _composite = composite ?? Composite.Of(context);
-
     private sealed class Live
     {
+        public required Document Document;
         public required IEditTransaction Edit;
         public required Surface Original;
         public Surface? Image;
@@ -37,17 +28,18 @@ public sealed class FillTool(
     public void PointerDown(ToolInput input)
     {
         Finish();
-        var edit = _begin("Fill");
+        var document = context.Document;
+        var edit = document.BeginEdit("Fill");
         var target = edit.Target;
         int x = (int)Math.Floor(input.X), y = (int)Math.Floor(input.Y);
-        if (x < 0 || y < 0 || x >= target.Width || y >= target.Height || _coverage(x, y) == 0)
+        if (x < 0 || y < 0 || x >= target.Width || y >= target.Height || document.Selection.Coverage(x, y) == 0)
         {
             edit.Dispose();
             return;
         }
         _live = new Live
         {
-            Edit = edit, Original = target.Clone(),
+            Document = document, Edit = edit, Original = target.Clone(),
             X = x, Y = y, Secondary = input.Secondary, Flip = input.Shift,
         };
         context.ColorsChanged += Refresh;
@@ -83,11 +75,12 @@ public sealed class FillTool(
 
         var source = live.Original;
         if (context.SampleSource == SampleSource.Image)
-            source = live.Image ??= _composite(new RectI(0, 0, target.Width, target.Height));
+            source = live.Image ??= Composite.Area(live.Document, new RectI(0, 0, target.Width, target.Height));
 
         var mode = context.FloodMode;
         if (live.Flip) mode = mode == FloodMode.Global ? FloodMode.Contiguous : FloodMode.Global;
-        var (mask, bounds) = FloodFill.Find(source, _coverage, live.X, live.Y, context.Tolerance, mode);
+        Func<int, int, byte> coverage = live.Document.Selection.Coverage;
+        var (mask, bounds) = FloodFill.Find(source, coverage, live.X, live.Y, context.Tolerance, mode);
         live.Painted = bounds;
         if (bounds.IsEmpty) return;
 
@@ -99,7 +92,7 @@ public sealed class FillTool(
             var before = live.Original.Row(y);
             for (int x = bounds.X; x < bounds.X + bounds.Width; x++)
                 if (mask[y * target.Width + x])
-                    row[x] = paint(before[x], _coverage(x, y) / 255f);
+                    row[x] = paint(before[x], coverage(x, y) / 255f);
         }
     }
 

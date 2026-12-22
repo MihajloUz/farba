@@ -6,9 +6,8 @@ namespace Palitra.Tools.Drawing;
 /// Sets the primary (left button) or secondary (right button) color from the canvas.
 /// Ctrl reads the whole image instead of the active layer.
 /// </summary>
-public sealed class ColorPickerTool(ToolContext context, Func<RectI, Surface>? composite = null) : ITool
+public sealed class ColorPickerTool(ToolContext context) : ITool
 {
-    private readonly Func<RectI, Surface> _composite = composite ?? Composite.Of(context);
     private bool _picking, _secondary;
 
     public string Id => "color-picker";
@@ -36,7 +35,7 @@ public sealed class ColorPickerTool(ToolContext context, Func<RectI, Surface>? c
         if (x < 0 || y < 0 || x >= document.Width || y >= document.Height) return;
 
         var color = input.Ctrl || context.SampleSource == SampleSource.Image
-            ? _composite(new RectI(x, y, 1, 1))[0, 0]
+            ? Composite.Area(document, new RectI(x, y, 1, 1))[0, 0]
             : document.Layers[document.ActiveLayerIndex].Surface[x, y];
         if (_secondary) context.Secondary = color;
         else context.Primary = color;

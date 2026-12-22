@@ -15,7 +15,7 @@ public class OverwriteAndSpacingTests
         c.Context.Primary = new Bgra(0, 0, 0, 100);
         c.Context.Overwrite = true;
 
-        Drag(new PencilTool(c.Context, c.Begin, c.Coverage), 2.5, 2.5, 2.5, 2.5);
+        Drag(new PencilTool(c.Context), 2.5, 2.5, 2.5, 2.5);
 
         Assert.Equal(new Bgra(0, 0, 0, 100), c.Surface[2, 2]);
     }
@@ -23,12 +23,13 @@ public class OverwriteAndSpacingTests
     [Fact]
     public void Overwrite_mixes_by_selection_coverage()
     {
-        var c = new Canvas { Selection = (_, _) => 51 };
+        var c = new Canvas();
+        c.Select((_, _) => 51);
         c.Surface[2, 2] = White;
         c.Context.Primary = Black;
         c.Context.Overwrite = true;
 
-        Drag(new PencilTool(c.Context, c.Begin, c.Coverage), 2.5, 2.5, 2.5, 2.5);
+        Drag(new PencilTool(c.Context), 2.5, 2.5, 2.5, 2.5);
 
         Assert.Equal(new Bgra(204, 204, 204, 255), c.Surface[2, 2]);
     }
@@ -41,7 +42,7 @@ public class OverwriteAndSpacingTests
         c.Context.Hardness = 1;
         c.Context.Antialias = false;
         c.Context.Spacing = 3; // 12 pixels between stamp centers
-        var tool = new BrushTool(c.Context, c.Begin, c.Coverage);
+        var tool = new BrushTool(c.Context);
 
         tool.PointerDown(At(5, 5));
         for (int x = 6; x <= 41; x++) tool.PointerMove(At(x, 5));

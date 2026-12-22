@@ -2,10 +2,7 @@ using Palitra.Core;
 
 namespace Palitra.Tools.Drawing;
 
-public sealed class BrushTool(
-    ToolContext context,
-    Func<string, IEditTransaction>? begin = null,
-    Func<int, int, byte>? coverage = null) : StrokeTool(context, begin, coverage)
+public sealed class BrushTool(ToolContext context) : StrokeTool(context)
 {
     public override string Id => "brush";
     private protected override string EntryName => "Brush";

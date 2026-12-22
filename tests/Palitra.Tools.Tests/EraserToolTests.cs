@@ -16,7 +16,7 @@ public class EraserToolTests
         _canvas.Context.Hardness = 1;
     }
 
-    private EraserTool Tool() => new(_canvas.Context, _canvas.Begin, _canvas.Coverage);
+    private EraserTool Tool() => new(_canvas.Context);
 
     [Theory]
     [InlineData(false)]
@@ -27,7 +27,7 @@ public class EraserToolTests
 
         Assert.Equal(Clear, _canvas.Surface[8, 5]);
         Assert.Equal(Red, _canvas.Surface[8, 0]);
-        Assert.True(Assert.Single(_canvas.Edits).Committed);
+        Assert.Equal(1, _canvas.Edits);
     }
 
     [Theory]
@@ -46,7 +46,7 @@ public class EraserToolTests
     [Fact]
     public void Partial_selection_erases_partly()
     {
-        _canvas.Selection = (_, _) => 51;
+        _canvas.Select((_, _) => 51);
 
         Drag(Tool(), 2.5, 5, 15.5, 5);
 

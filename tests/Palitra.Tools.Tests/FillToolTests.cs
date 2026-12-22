@@ -8,8 +8,6 @@ namespace Palitra.Tools.Tests;
 public class FillToolTests
 {
     private readonly Canvas _canvas = new();
-    private Surface? _image;
-
     public FillToolTests()
     {
         // White canvas split by a black wall at x = 10.
@@ -22,7 +20,7 @@ public class FillToolTests
         _canvas.Context.Tolerance = 0;
     }
 
-    private FillTool Tool() => new(_canvas.Context, _canvas.Begin, _canvas.Coverage, _ => _image!);
+    private FillTool Tool() => new(_canvas.Context);
 
     private int Reds => _canvas.Count(p => p == Red);
 
@@ -40,7 +38,7 @@ public class FillToolTests
         Click(2, 2).Finish();
 
         Assert.Equal(100, Reds);
-        Assert.True(Assert.Single(_canvas.Edits).Committed);
+        Assert.Equal(1, _canvas.Edits);
     }
 
     [Theory]
@@ -106,7 +104,7 @@ public class FillToolTests
     [Fact]
     public void Fill_stays_inside_the_selection()
     {
-        _canvas.Selection = (x, _) => x < 4 ? (byte)255 : (byte)0;
+        _canvas.Select((x, _) => x < 4 ? (byte)255 : (byte)0);
 
         Click(2, 2);
 
@@ -119,13 +117,13 @@ public class FillToolTests
     [InlineData(15, 2)]
     public void Click_outside_canvas_or_selection_does_nothing(double x, double y)
     {
-        _canvas.Selection = (column, _) => column < 4 ? (byte)255 : (byte)0;
+        _canvas.Select((column, _) => column < 4 ? (byte)255 : (byte)0);
 
         var tool = Click(x, y);
 
         Assert.False(tool.HasLiveEdit);
         Assert.Equal(0, Reds);
-        Assert.DoesNotContain(_canvas.Edits, e => e.Committed);
+        Assert.Equal(0, _canvas.Edits);
     }
 
     [Fact]
@@ -133,7 +131,7 @@ public class FillToolTests
     {
         var tool = Click(2, 2);
         Assert.True(tool.HasLiveEdit);
-        Assert.False(_canvas.Edits[0].Committed);
+        Assert.Equal(0, _canvas.Edits);
 
         _canvas.Context.Primary = new Bgra(0, 255, 0, 128);
 
@@ -172,8 +170,7 @@ public class FillToolTests
 
         tool.PointerDown(At(15, 2));
 
-        Assert.True(_canvas.Edits[0].Committed);
-        Assert.False(_canvas.Edits[1].Committed);
+        Assert.Equal(1, _canvas.Edits);
         Assert.Equal(190, Reds);
     }
 
@@ -193,10 +190,11 @@ public class FillToolTests
     [Fact]
     public void Image_sampling_follows_the_composite()
     {
-        _image = new Surface(20, 10);
-        for (int y = 0; y < 10; y++)
-            for (int x = 0; x < 20; x++)
-                _image[x, y] = x < 5 ? Black : White;
+        // A second layer shows black in the left five columns.
+        _canvas.Document.AddLayer();
+        _canvas.Document.ActiveLayerIndex = 0;
+        var top = _canvas.Document.Layers[1].Surface;
+        for (int y = 0; y < 10; y++) top.Row(y)[..5].Fill(Black);
         _canvas.Context.SampleSource = SampleSource.Image;
 
         Click(2, 2);
@@ -212,7 +210,7 @@ public class FillToolTests
         _canvas.Context.FloodMode = FloodMode.Global;
 
         Assert.Equal(190, Reds);
-        Assert.Single(_canvas.Edits);
+        Assert.Equal(0, _canvas.Edits);
     }
 
     [Fact]

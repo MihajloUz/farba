@@ -13,7 +13,7 @@ public class BrushTipTests
         c.Context.BrushSize = size;
         c.Context.Hardness = 1;
         c.Context.Antialias = false;
-        return new BrushTool(c.Context, c.Begin, c.Coverage);
+        return new BrushTool(c.Context);
     }
 
     [Fact]

@@ -5,10 +5,7 @@ namespace Palitra.Tools.Drawing;
 /// <summary>
 /// Lowers alpha with the brush tip. The alpha of the button's color sets the strength.
 /// </summary>
-public sealed class EraserTool(
-    ToolContext context,
-    Func<string, IEditTransaction>? begin = null,
-    Func<int, int, byte>? coverage = null) : StrokeTool(context, begin, coverage)
+public sealed class EraserTool(ToolContext context) : StrokeTool(context)
 {
     public override string Id => "eraser";
     private protected override string EntryName => "Eraser";
