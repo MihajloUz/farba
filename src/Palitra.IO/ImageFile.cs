@@ -19,7 +19,10 @@ public sealed record SaveOptions
         }
     }
 
-    /// <summary>Writes WebP without losing any detail.</summary>
+    /// <summary>
+    /// Writes WebP without losing anything visible. The color stored in fully transparent
+    /// pixels is dropped, because SkiaSharp offers no option to keep it.
+    /// </summary>
     public bool Lossless { get; init; }
 }
 

@@ -71,8 +71,10 @@ sealed class ImageFormatException : Exception
 - JPEG and BMP have no transparency: the image is blended over white. BMP is
   written as 24-bit.
 - `Quality` is 1 to 100, for JPEG and lossy WebP. Other values throw
-  `ArgumentOutOfRangeException` when set. `Lossless` applies to WebP.
-- A save that fails leaves the old file unchanged.
+  `ArgumentOutOfRangeException` when set. `Lossless` applies to WebP; it drops the
+  color of fully transparent pixels.
+- A save that fails leaves the old file unchanged. A read-only file is not
+  replaced: `Save` throws `UnauthorizedAccessException`.
 - `ImageFormatException`: unreadable content, an unsupported extension, or an
   image too large for the format. Its message is meant for the user.
 - Missing files, full disks and permissions stay `IOException` or
