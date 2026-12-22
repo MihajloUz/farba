@@ -8,9 +8,15 @@ public enum AfterPick { Stay, PreviousTool, Pencil }
 /// <summary>How tolerance compares colors: with alpha multiplied in, or as stored.</summary>
 public enum ToleranceAlpha { Premultiplied, Straight }
 
-/// <summary>Pointer position in image pixels, with modifier state.</summary>
+public enum RectangleSizing { Free, FixedRatio, FixedSize }
+
+/// <summary>
+/// Pointer position in image pixels, with modifier state. Secondary is the button that started
+/// the drag; BothButtons is true while the other one is held as well.
+/// </summary>
 public readonly record struct ToolInput(
-    double X, double Y, bool Secondary, bool Ctrl, bool Shift, bool Alt, float Pressure, int ClickCount = 1);
+    double X, double Y, bool Secondary, bool Ctrl, bool Shift, bool Alt, float Pressure, int ClickCount = 1,
+    bool BothButtons = false);
 
 public enum HandleKind { Scale, Move, RotationCenter }
 
@@ -65,6 +71,9 @@ public sealed class ToolContext(Document document)
     private AfterPick _afterPick;
     private CombineMode _combineMode;
     private bool _selectionAntialias = true;
+    private RectangleSizing _rectangleSizing;
+    private double _rectangleWidth = 1;
+    private double _rectangleHeight = 1;
 
     public Document Document { get; set; } = document;
 
@@ -101,6 +110,11 @@ public sealed class ToolContext(Document document)
     public AfterPick AfterPick { get => _afterPick; set => Set(ref _afterPick, value, SettingsChanged); }
     public CombineMode CombineMode { get => _combineMode; set => Set(ref _combineMode, value, SettingsChanged); }
     public bool SelectionAntialias { get => _selectionAntialias; set => Set(ref _selectionAntialias, value, SettingsChanged); }
+    public RectangleSizing RectangleSizing { get => _rectangleSizing; set => Set(ref _rectangleSizing, value, SettingsChanged); }
+    /// <summary>Ratio part for FixedRatio, image pixels for FixedSize. The app keeps it above zero.</summary>
+    public double RectangleWidth { get => _rectangleWidth; set => Set(ref _rectangleWidth, value, SettingsChanged); }
+    /// <inheritdoc cref="RectangleWidth"/>
+    public double RectangleHeight { get => _rectangleHeight; set => Set(ref _rectangleHeight, value, SettingsChanged); }
 
     private static void Set<T>(ref T field, T value, Action? changed)
     {
