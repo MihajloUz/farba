@@ -32,6 +32,19 @@ public sealed class ShapeTool(ToolContext context) : ITool
     private Drag? _drag;
 
     public string Id => "shapes";
+
+    /// <summary>
+    /// The outline of a shape as SVG path data in a 24 by 24 square: the same geometry the
+    /// tool draws, for its picture in a list.
+    /// </summary>
+    public static string IconPath(ShapeKind kind)
+    {
+        // Boxes are drawn wider than tall, so that they do not read as squares and circles.
+        float height = kind is ShapeKind.Rectangle or ShapeKind.RoundedRectangle or ShapeKind.Ellipse ? 14 : 18;
+        using var path = ShapeGeometry.Build(kind, 18, height, 4);
+        path.Offset(12, 12);
+        return path.ToSvgPathData();
+    }
     public bool HasLiveEdit => _shape?.Raster is not null;
     public double? Angle => _shape is { Raster: not null } s ? s.Transform.Angle * 180 / Math.PI : null;
 

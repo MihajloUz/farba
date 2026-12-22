@@ -21,11 +21,18 @@ internal static class ToolOptions
 
         if (tool == "shapes")
         {
-            yield return Labeled("Shape", Words(Enum.GetValues<ShapeKind>(), c.ShapeKind, v =>
+            var shapes = Choice(Enum.GetValues<ShapeKind>(), c.ShapeKind, v =>
             {
                 c.ShapeKind = v;
                 rebuild();
-            }));
+            });
+            shapes.ItemTemplate = new FuncDataTemplate<ShapeKind>((kind, _) => new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 6,
+                Children = { Icons.Draw(ShapeTool.IconPath(kind), 16), new TextBlock { Text = Spaced(kind.ToString()) } },
+            });
+            shapes.MaxDropDownHeight = 400;
+            yield return Labeled("Shape", shapes);
             yield return Labeled("Style", Words(Enum.GetValues<ShapeStyle>(), c.ShapeStyle, v => c.ShapeStyle = v));
         }
         if (tool is "shapes" or "line")
