@@ -1,14 +1,15 @@
 namespace Palitra.Core;
 
-internal static class Blending
+public static class Blending
 {
     /// <summary>Puts <paramref name="top"/> over <paramref name="bottom"/> in place.</summary>
-    public static void BlendRow(Span<Bgra> bottom, ReadOnlySpan<Bgra> top, BlendMode mode, byte opacity)
+    internal static void BlendRow(Span<Bgra> bottom, ReadOnlySpan<Bgra> top, BlendMode mode, byte opacity)
     {
         for (int i = 0; i < bottom.Length; i++)
             bottom[i] = Blend(bottom[i], top[i], mode, opacity);
     }
 
+    /// <summary>One pixel of <paramref name="top"/> over <paramref name="bottom"/>, both straight alpha.</summary>
     public static Bgra Blend(Bgra bottom, Bgra top, BlendMode mode, byte opacity)
     {
         int topA = Div255(top.A * opacity);
