@@ -5,14 +5,18 @@ namespace Palitra.Tools.Adjustments;
 /// <summary>Writes the adjusted form of a row. Safe to call from several threads at once.</summary>
 public delegate void RowTransform(ReadOnlySpan<Bgra> source, Span<Bgra> result);
 
-public interface IAdjustment
+/// <summary>What the app needs to list an adjustment or effect and to build its dialog.</summary>
+public interface IImageOperation
 {
     string Id { get; }
     string Name { get; }
     IReadOnlyList<AdjustmentSetting> Settings { get; }
     AdjustmentParameters Defaults { get; }
     bool HasDialog { get; }
+}
 
+public interface IAdjustment : IImageOperation
+{
     /// <summary>
     /// Builds the pixel function for these parameters. Out of range values are corrected,
     /// never refused.
@@ -34,18 +38,15 @@ internal sealed class SliderAdjustment(
         new SliderValues(settings.Select(s => KeyValuePair.Create(s.Id, s.Default)));
 
     public RowTransform Prepare(AdjustmentParameters parameters, Histogram histogram) =>
-        build(Validate(parameters), histogram);
+        parameters is SliderValues given
+            ? build(Validate(this, given), histogram)
+            : throw new ArgumentException($"{name} takes slider values.", nameof(parameters));
 
     /// <summary>Clamps every value to its range. Missing or meaningless ones become the default.</summary>
-    private SliderValues Validate(AdjustmentParameters parameters)
-    {
-        if (parameters is not SliderValues given)
-            throw new ArgumentException($"{name} takes slider values.", nameof(parameters));
-
-        return new SliderValues(settings.Select(s => KeyValuePair.Create(
+    internal static SliderValues Validate(IImageOperation operation, SliderValues given) =>
+        new(operation.Settings.Select(s => KeyValuePair.Create(
             s.Id,
             given.TryGet(s.Id, out var value) && !double.IsNaN(value)
                 ? Math.Clamp(value, s.Minimum, s.Maximum)
                 : s.Default)));
-    }
 }
