@@ -22,6 +22,12 @@ public sealed class LassoSelectTool(ToolContext context) : DragSelectionTool(con
             _points.Add((input.X, input.Y));
     }
 
+    private protected override void Shift(double dx, double dy)
+    {
+        for (int i = 0; i < _points.Count; i++)
+            _points[i] = (_points[i].X + dx, _points[i].Y + dy);
+    }
+
     // A copy: the app may hold an overlay while the path keeps growing.
     private protected override IReadOnlyList<(double X, double Y)> Outline() => [.. _points];
 }

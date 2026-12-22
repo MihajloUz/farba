@@ -15,14 +15,31 @@ public abstract class BoxSelectionTool : DragSelectionTool
         (_endX, _endY) = (_startX, _startY);
     }
 
+    private protected override void Shift(double dx, double dy)
+    {
+        (_startX, _startY) = (_startX + dx, _startY + dy);
+        (_endX, _endY) = (_endX + dx, _endY + dy);
+    }
+
+    /// <summary>The corner opposite the start, for a drag of (dx, dy) from it.</summary>
+    private protected virtual (double Dx, double Dy) Size(ToolInput input, double dx, double dy)
+    {
+        if (!input.Shift) return (dx, dy);
+        double side = Math.Max(Math.Abs(dx), Math.Abs(dy));
+        return (Math.CopySign(side, dx), Math.CopySign(side, dy));
+    }
+
+    /// <summary>Places the box by its two corners.</summary>
+    private protected void SetBox(double left, double top, double width, double height)
+    {
+        (_startX, _startY) = (left, top);
+        (_endX, _endY) = (left + width, top + height);
+    }
+
     private protected override void Extend(ToolInput input)
     {
         double dx = Math.Round(input.X) - _startX, dy = Math.Round(input.Y) - _startY;
-        if (input.Shift)
-        {
-            double side = Math.Max(Math.Abs(dx), Math.Abs(dy));
-            (dx, dy) = (Math.CopySign(side, dx), Math.CopySign(side, dy));
-        }
+        (dx, dy) = Size(input, dx, dy);
         (_endX, _endY) = (_startX + dx, _startY + dy);
     }
 
