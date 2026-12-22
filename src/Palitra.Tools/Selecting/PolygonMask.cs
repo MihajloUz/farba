@@ -42,37 +42,57 @@ internal static class PolygonMask
             }
         }
 
-        var covered = new float[right - left];
-        for (int y = top; y < bottom; y++)
+        // Rows are independent. Each worker keeps one buffer of coverage changes, so a span
+        // costs the same however long it is, and one pass per row sums them up.
+        Parallel.For(top, bottom, () => new float[right - left + 1], (y, _, changes) =>
         {
-            Array.Clear(covered);
+            Array.Clear(changes);
+            bool any = false;
             for (int s = 0; s < samples; s++)
             {
                 if (crossings[(y - top) * samples + s] is not { } row) continue;
                 row.Sort();
                 for (int i = 0; i + 1 < row.Count; i += 2)
                 {
-                    double from = Math.Clamp(row[i], left, right), to = Math.Clamp(row[i + 1], left, right);
-                    if (antialias) AddSpan(covered, from - left, to - left, 1f / samples);
-                    else
-                        for (int x = (int)Math.Ceiling(from - 0.5); x < to - 0.5; x++)
-                            covered[x - left] = 1;
+                    double from = Math.Clamp(row[i], left, right) - left;
+                    double to = Math.Clamp(row[i + 1], left, right) - left;
+                    if (!antialias) (from, to) = (Math.Ceiling(from - 0.5), Math.Ceiling(to - 0.5));
+                    if (to <= from) continue;
+                    AddSpan(changes, from, to, 1f / samples);
+                    any = true;
                 }
             }
+            if (!any) return changes;
+
+            float covered = 0;
+            byte value = 0;
             for (int x = left; x < right; x++)
             {
-                byte value = (byte)Math.Min(255, covered[x - left] * 255 + 0.5f);
+                // Coverage only moves at the ends of spans; between them the byte is reused.
+                if (changes[x - left] != 0)
+                {
+                    covered += changes[x - left];
+                    value = (byte)Math.Clamp(covered * 255 + 0.5f, 0, 255);
+                }
                 if (value == 0) continue;
                 mask[x, y] = value;
-                empty = false;
+                empty = false; // only ever cleared, so workers cannot undo each other
             }
-        }
+            return changes;
+        }, _ => { });
         return (mask, empty);
     }
 
-    private static void AddSpan(float[] covered, double from, double to, float weight)
+    /// <summary>Adds weight over [from, to) as differences between neighboring pixels.</summary>
+    private static void AddSpan(float[] changes, double from, double to, float weight)
     {
-        for (int x = (int)from; x < covered.Length && x < to; x++)
-            covered[x] += (float)(Math.Min(to, x + 1) - Math.Max(from, x)) * weight;
+        int first = (int)from, last = (int)to;
+        float head = (float)(first + 1 - from) * weight, tail = (float)(to - last) * weight;
+        changes[first] += head;
+        if (first + 1 < changes.Length) changes[first + 1] += weight - head;
+        // The same two steps downward where the span ends.
+        float endHead = weight - tail;
+        if (last < changes.Length) changes[last] -= endHead;
+        if (last + 1 < changes.Length) changes[last + 1] -= weight - endHead;
     }
 }
