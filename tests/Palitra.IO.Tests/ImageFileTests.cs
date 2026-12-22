@@ -185,7 +185,10 @@ public sealed class ImageFileTests : IDisposable
 
         UnixFileMode? duringWrite = null;
         AtomicFile.Write(path, _ =>
-            duringWrite = File.GetUnixFileMode(Assert.Single(Directory.GetFiles(_folder, "*.tmp"))));
+        {
+            if (!OperatingSystem.IsWindows())
+                duringWrite = File.GetUnixFileMode(Assert.Single(Directory.GetFiles(_folder, "*.tmp")));
+        });
 
         Assert.Equal(mine, duringWrite);
     }
