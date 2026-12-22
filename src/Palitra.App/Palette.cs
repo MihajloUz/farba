@@ -7,7 +7,7 @@ using Avalonia.Themes.Fluent;
 namespace Palitra.App;
 
 /// <summary>Palitra's colors: warm paper with a madder accent, or slate with an apricot one.</summary>
-public static class Theme
+public static class Palette
 {
     private static readonly (string Key, string Light, string Dark)[] Colors =
     [

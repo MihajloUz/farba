@@ -156,14 +156,14 @@ public sealed class CanvasView : Control
 
     public override void Render(DrawingContext context)
     {
-        context.FillRectangle(Theme.Brush(this, "Workspace"), new Rect(Bounds.Size));
+        context.FillRectangle(Palette.Brush(this, "Workspace"), new Rect(Bounds.Size));
         if (_tab is null) return;
         Refresh();
 
         var view = _tab.View;
         var image = new Rect(view.Offset, ImageSize * view.Zoom);
         var visible = image.Intersect(new Rect(Bounds.Size));
-        context.DrawRectangle(null, new Pen(Theme.Brush(this, "Line"), 1), image.Inflate(1));
+        context.DrawRectangle(null, new Pen(Palette.Brush(this, "Line"), 1), image.Inflate(1));
         DrawCheckerboard(context, visible);
 
         var interpolation = view.Zoom >= 1 ? BitmapInterpolationMode.None : BitmapInterpolationMode.MediumQuality;
@@ -179,7 +179,7 @@ public sealed class CanvasView : Control
 
         if (PixelGrid && view.Zoom >= 2) DrawGrid(context, visible);
         if (_zoomStart is { } start)
-            context.DrawRectangle(null, new Pen(Theme.Brush(this, "Accent"), 1), new Rect(start, _last).Normalize());
+            context.DrawRectangle(null, new Pen(Palette.Brush(this, "Accent"), 1), new Rect(start, _last).Normalize());
     }
 
     private static void DrawCheckerboard(DrawingContext context, Rect area)
@@ -298,11 +298,11 @@ public sealed class CanvasView : Control
         return true;
     }
 
-    /// <summary>Commits whatever the tool still has open.</summary>
+    /// <summary>Commits whatever the tool still has open. A stroke in progress is dropped.</summary>
     public void FinishEdit()
     {
-        _stroke = MouseButton.None;
-        Tool?.Finish();
+        if (Stroking) CancelEdit();
+        else Tool?.Finish();
     }
 
     protected override void OnPointerExited(PointerEventArgs e)

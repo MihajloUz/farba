@@ -11,7 +11,7 @@ public static class AppInfo
 
 public sealed class App : Application
 {
-    public override void Initialize() => Theme.Apply(this);
+    public override void Initialize() => Palette.Apply(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -27,6 +27,7 @@ public sealed class App : Application
                 new Dialogs(() => window),
                 new SystemClipboard(() => window.Clipboard));
             desktop.MainWindow = window;
+            if (args.Contains("--demo")) Demo.Paint(window.ActiveDocument);
             foreach (var path in args.Where(a => !a.StartsWith("--"))) window.OpenWhenShown(path);
         }
         base.OnFrameworkInitializationCompleted();

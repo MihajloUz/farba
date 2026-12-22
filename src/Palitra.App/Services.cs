@@ -31,6 +31,8 @@ public interface IImageOps
     void SetLayer(Document d, int index, LayerProperties properties);
     void MoveLayer(Document d, int from, int to);
     ITool? CreateTool(string id, ToolContext context);
+    /// <summary>History entries from this index on are undone.</summary>
+    int HistoryPosition(Document d) => d.History.Entries.Count;
 }
 
 /// <summary>

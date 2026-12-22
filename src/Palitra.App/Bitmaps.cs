@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Palitra.Core;
+using SkiaSharp;
 
 namespace Palitra.App;
 
@@ -33,18 +34,19 @@ internal static class Bitmaps
         return bitmap;
     }
 
-    public static unsafe Surface ToSurface(Bitmap bitmap)
+    public static Surface ToSurface(Bitmap bitmap)
     {
-        var size = bitmap.PixelSize;
-        var surface = new Surface(size.Width, size.Height);
-        using var copy = Create(size.Width, size.Height);
-        using var buffer = copy.Lock();
-        bitmap.CopyPixels(buffer, AlphaFormat.Unpremul);
-        for (var y = 0; y < size.Height; y++)
-        {
-            var source = new Span<byte>((byte*)buffer.Address + y * buffer.RowBytes, size.Width * 4);
-            source.CopyTo(MemoryMarshal.AsBytes(surface.Row(y)));
-        }
+        // Going through PNG gives straight alpha in BGRA order whatever the source format is.
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, new PngBitmapEncoderOptions());
+        stream.Position = 0;
+        using var codec = SKCodec.Create(stream);
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        using var decoded = SKBitmap.Decode(codec, info);
+        var surface = new Surface(info.Width, info.Height);
+        var bytes = decoded.GetPixelSpan();
+        for (var y = 0; y < info.Height; y++)
+            bytes.Slice(y * decoded.RowBytes, info.Width * 4).CopyTo(MemoryMarshal.AsBytes(surface.Row(y)));
         return surface;
     }
 }

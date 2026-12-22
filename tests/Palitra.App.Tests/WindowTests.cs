@@ -20,7 +20,7 @@ public class CloseTests
     public Task Cancel_keeps_the_window_open() => Ui.Run(() =>
     {
         var rig = DirtyRig(CloseChoice.Cancel);
-        rig.Window.Close();
+        rig.Close();
         Assert.True(rig.Window.IsVisible);
         Assert.Equal(1, rig.Dialogs.Prompts);
     });
@@ -29,7 +29,7 @@ public class CloseTests
     public Task Discard_closes_without_saving() => Ui.Run(() =>
     {
         var rig = DirtyRig(CloseChoice.Discard);
-        rig.Window.Close();
+        rig.Close();
         Assert.False(rig.Window.IsVisible);
         Assert.DoesNotContain(rig.Ops.Calls, c => c.StartsWith("Save"));
     });
@@ -39,7 +39,7 @@ public class CloseTests
     {
         var rig = DirtyRig(CloseChoice.Save);
         rig.Dialogs.SavePath = "/tmp/picture.png";
-        rig.Window.Close();
+        rig.Close();
         Assert.False(rig.Window.IsVisible);
         Assert.Contains("Save /tmp/picture.png", rig.Ops.Calls);
     });
@@ -50,7 +50,7 @@ public class CloseTests
         var rig = DirtyRig(CloseChoice.Save);
         rig.Dialogs.SavePath = "/tmp/picture.png";
         rig.Ops.SaveError = new IOException("The disk is full.");
-        rig.Window.Close();
+        rig.Close();
         Assert.True(rig.Window.IsVisible);
         Assert.Contains("The disk is full.", Assert.Single(rig.Dialogs.Errors));
     });
@@ -60,7 +60,7 @@ public class CloseTests
     {
         var rig = DirtyRig(CloseChoice.Save);
         rig.Dialogs.SavePath = null;
-        rig.Window.Close();
+        rig.Close();
         Assert.True(rig.Window.IsVisible);
     });
 
@@ -160,9 +160,7 @@ public class CanvasTests
     public Task Undo_during_a_stroke_cancels_the_stroke_only() => Ui.Run(() =>
     {
         var tool = new RecordingTool();
-        var rig = new Rig();
-        rig.Ops.Tool = tool;
-        rig.Window.SelectTool("brush");
+        var rig = new Rig(tool);
 
         rig.Window.MouseDown(Middle(rig), MouseButton.Left);
         rig.Press(Key.Z, KeyModifiers.Control);
@@ -176,9 +174,7 @@ public class CanvasTests
     public Task Right_button_is_passed_to_the_tool_as_secondary() => Ui.Run(() =>
     {
         var tool = new RecordingTool();
-        var rig = new Rig();
-        rig.Ops.Tool = tool;
-        rig.Window.SelectTool("brush");
+        var rig = new Rig(tool);
 
         rig.Window.MouseDown(Middle(rig), MouseButton.Right);
         rig.Window.MouseUp(Middle(rig), MouseButton.Right);
@@ -199,12 +195,22 @@ public class CanvasTests
         Assert.Equal(["Render 5x7"], rig.Ops.Calls);
     });
 
+    [Theory]
+    [InlineData(Key.S, KeyModifiers.Control)]
+    [InlineData(Key.N, KeyModifiers.Control | KeyModifiers.Shift)]
+    [InlineData(Key.E, KeyModifiers.None)]
+    public Task A_command_during_a_stroke_cancels_it_first(Key key, KeyModifiers modifiers) => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        rig.Window.MouseDown(Middle(rig), MouseButton.Left);
+        rig.Press(key, modifiers);
+        Assert.Equal(["down False", "cancel"], tool.Events);
+    });
+
     private static (Rig, RecordingTool) WithTool()
     {
         var tool = new RecordingTool();
-        var rig = new Rig();
-        rig.Ops.Tool = tool;
-        rig.Window.SelectTool("brush");
+        var rig = new Rig(tool);
         return (rig, tool);
     }
 

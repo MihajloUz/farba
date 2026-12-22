@@ -1,0 +1,278 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Palitra.Core;
+
+namespace Palitra.App;
+
+public sealed partial class MainWindow
+{
+    private readonly Dictionary<string, ToggleButton> _toolButtons = [];
+    private readonly StackPanel _historyList = new();
+    private readonly StackPanel _layerList = new() { Spacing = 2 };
+    private readonly Button[] _swatches = new Button[2];
+    private readonly Slider[] _channels = new Slider[4];
+    private readonly TextBox _hex = new() { MaxLength = 7, FontSize = 12 };
+    private bool _syncingColor;
+    private bool _secondaryActive;
+
+    private Control ToolsBody()
+    {
+        var grid = new WrapPanel { Width = 72 };
+        foreach (var tool in ToolCatalog.All)
+        {
+            var button = new ToggleButton
+            {
+                Content = Icons.Create(tool.Id), Width = 36, Height = 34, Padding = new Thickness(0),
+                Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent,
+            };
+            ToolTip.SetTip(button, $"{tool.Name} ({tool.Key})");
+            button.Click += (_, _) => SelectTool(tool.Id);
+            _toolButtons[tool.Id] = button;
+            grid.Children.Add(button);
+        }
+        return grid;
+    }
+
+    private Control HistoryBody()
+    {
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                Icons.Button("undo", "Undo", () => Run("edit.undo"), 14),
+                Icons.Button("redo", "Redo", () => Run("edit.redo"), 14),
+            },
+        };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        return new DockPanel
+        {
+            Width = 190, Height = 150,
+            Children = { buttons, new ScrollViewer { Content = _historyList } },
+        };
+    }
+
+    private void RefreshHistory()
+    {
+        _historyList.Children.Clear();
+        var document = ActiveDocument;
+        var entries = document.History.Entries;
+        var position = _ops.HistoryPosition(document);
+        for (var i = -1; i < entries.Count; i++)
+        {
+            var target = i + 1;
+            var row = new Button
+            {
+                Content = i < 0 ? (ActiveTab.Path is null ? "New image" : "Opened image") : entries[i].Name,
+                HorizontalAlignment = HorizontalAlignment.Stretch, Focusable = false, FontSize = 12,
+                Background = Brushes.Transparent,
+                Opacity = target > position ? .45 : 1,
+            };
+            if (target == position) row.Paint(Button.BackgroundProperty, "Selected");
+            row.Click += (_, _) => Guard(() => JumpTo(target));
+            _historyList.Children.Add(row);
+        }
+    }
+
+    private Task JumpTo(int target)
+    {
+        Canvas.FinishEdit();
+        var steps = target - _ops.HistoryPosition(ActiveDocument);
+        for (var i = 0; i < Math.Abs(steps); i++)
+            _ops.Apply(ActiveDocument, steps < 0 ? ImageOp.Undo : ImageOp.Redo);
+        return Task.CompletedTask;
+    }
+
+    private Control LayersBody()
+    {
+        Button Move(string icon, string tip, int direction)
+        {
+            var button = Icons.Button(icon, $"{tip}. Ctrl-click goes all the way.", () => { }, 14);
+            button.AddHandler(PointerReleasedEvent, (_, e) =>
+                MoveActiveLayer(direction, e.KeyModifiers.HasFlag(KeyModifiers.Control)), handledEventsToo: true);
+            return button;
+        }
+
+        var buttons = new WrapPanel
+        {
+            Children =
+            {
+                Icons.Button("add", "Add layer", () => Run("layers.add"), 14),
+                Icons.Button("delete", "Delete layer", () => Run("layers.delete"), 14),
+                Icons.Button("duplicate", "Duplicate layer", () => Run("layers.duplicate"), 14),
+                Icons.Button("merge", "Merge down", () => Run("layers.merge"), 14),
+                Move("up", "Move up", 1),
+                Move("down", "Move down", -1),
+                Icons.Button("properties", "Properties", () => Run("layers.properties"), 14),
+            },
+        };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        return new DockPanel
+        {
+            Width = 190, Height = 190,
+            Children = { buttons, new ScrollViewer { Content = _layerList } },
+        };
+    }
+
+    private void MoveActiveLayer(int direction, bool allTheWay) => Guard(() =>
+    {
+        Canvas.FinishEdit();
+        var document = ActiveDocument;
+        var from = document.ActiveLayerIndex;
+        var to = allTheWay ? (direction > 0 ? document.Layers.Count - 1 : 0)
+            : Math.Clamp(from + direction, 0, document.Layers.Count - 1);
+        if (to != from) _ops.MoveLayer(document, from, to);
+        return Task.CompletedTask;
+    });
+
+    private void RefreshLayers()
+    {
+        _layerList.Children.Clear();
+        var document = ActiveDocument;
+        for (var i = document.Layers.Count - 1; i >= 0; i--)
+        {
+            var index = i;
+            var layer = document.Layers[i];
+            var visible = new CheckBox { IsChecked = layer.Visible, Focusable = false, MinWidth = 0 };
+            visible.IsCheckedChanged += (_, _) => Guard(() =>
+            {
+                _ops.SetLayer(ActiveDocument, index, Properties(layer) with { Visible = visible.IsChecked == true });
+                return Task.CompletedTask;
+            });
+            var thumbnail = new Image { Width = 36, Height = 28, Source = LayerThumbnail(layer) };
+            var row = new Button
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch, Focusable = false,
+                Background = Brushes.Transparent, Padding = new Thickness(4, 2),
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Children =
+                    {
+                        visible, thumbnail,
+                        new TextBlock { Text = layer.Name, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                },
+            };
+            if (i == document.ActiveLayerIndex) row.Paint(Button.BackgroundProperty, "Selected");
+            row.Click += (_, _) =>
+            {
+                Canvas.FinishEdit();
+                ActiveDocument.ActiveLayerIndex = index;
+                RefreshAll();
+            };
+            row.DoubleTapped += (_, _) => Run("layers.properties");
+            _layerList.Children.Add(row);
+        }
+    }
+
+    private static LayerProperties Properties(Layer layer) =>
+        new(layer.Name, layer.Visible, layer.Opacity, layer.BlendMode);
+
+    private static Avalonia.Media.Imaging.WriteableBitmap LayerThumbnail(Layer layer)
+    {
+        var source = layer.Surface;
+        var small = new Surface(36, 28);
+        for (var y = 0; y < small.Height; y++)
+            for (var x = 0; x < small.Width; x++)
+                small[x, y] = source[x * source.Width / small.Width, y * source.Height / small.Height];
+        return Bitmaps.FromSurface(small);
+    }
+
+    private Bgra ColorOf(bool secondary) => secondary ? Context.Secondary : Context.Primary;
+
+    private void SetColor(bool secondary, Bgra color)
+    {
+        if (secondary) Context.Secondary = color;
+        else Context.Primary = color;
+    }
+
+    private Control ColorsBody()
+    {
+        var wheel = new ColorWheel();
+        wheel.Current = other => ColorOf(_secondaryActive != other);
+        wheel.Picked += (color, other) => SetColor(_secondaryActive != other, color);
+
+        for (var i = 0; i < 2; i++)
+        {
+            var secondary = i == 1;
+            var swatch = new Button
+            {
+                Width = 34, Height = 34, Focusable = false, BorderThickness = new Thickness(2),
+            };
+            ToolTip.SetTip(swatch, secondary ? "Secondary color" : "Primary color");
+            swatch.Click += (_, _) => { _secondaryActive = secondary; RefreshColors(); };
+            _swatches[i] = swatch;
+        }
+        var reset = new Button { Content = "Reset", FontSize = 11, Focusable = false };
+        reset.Click += (_, _) =>
+        {
+            Context.Primary = new Bgra(0, 0, 0, 255);
+            Context.Secondary = new Bgra(255, 255, 255, 255);
+        };
+        var slots = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6,
+            Children = { _swatches[0], _swatches[1], Icons.Button("swap", "Swap colors (X)", SwapColors, 14), reset },
+        };
+
+        var more = new StackPanel();
+        string[] names = ["R", "G", "B", "A"];
+        for (var i = 0; i < 4; i++)
+        {
+            var slider = new Slider { Minimum = 0, Maximum = 255, Width = 150 };
+            slider.ValueChanged += (_, _) =>
+            {
+                if (_syncingColor) return;
+                byte V(int n) => (byte)Math.Round(_channels[n].Value);
+                SetColor(_secondaryActive, new Bgra(V(2), V(1), V(0), V(3)));
+            };
+            _channels[i] = slider;
+            more.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Height = 30, Spacing = 4,
+                Children = { new TextBlock { Text = names[i], Width = 12, FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, slider },
+            });
+        }
+        _hex.TextChanged += (_, _) =>
+        {
+            if (_syncingColor || !Color.TryParse("#" + _hex.Text?.TrimStart('#'), out var c)) return;
+            if (_hex.Text!.TrimStart('#').Length == 6)
+                SetColor(_secondaryActive, new Bgra(c.B, c.G, c.R, ColorOf(_secondaryActive).A));
+        };
+        more.Children.Add(_hex);
+
+        Context.ColorsChanged += RefreshColors;
+        return new StackPanel
+        {
+            Width = 190, Spacing = 6,
+            Children = { slots, wheel, new Expander { Header = "More", Content = more, Focusable = false } },
+        };
+    }
+
+    private void SwapColors() => (Context.Primary, Context.Secondary) = (Context.Secondary, Context.Primary);
+
+    private void RefreshColors()
+    {
+        _syncingColor = true;
+        for (var i = 0; i < 2; i++)
+        {
+            var c = ColorOf(i == 1);
+            var fill = new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
+            _swatches[i].Background = fill;
+            _swatches[i].Resources["ButtonBackgroundPointerOver"] = fill;
+            _swatches[i].Paint(TemplatedControl.BorderBrushProperty, (i == 1) == _secondaryActive ? "Accent" : "Line");
+        }
+        var active = ColorOf(_secondaryActive);
+        byte[] values = [active.R, active.G, active.B, active.A];
+        for (var i = 0; i < 4; i++) _channels[i].Value = values[i];
+        var hex = $"{active.R:X2}{active.G:X2}{active.B:X2}";
+        if (!_hex.IsFocused) _hex.Text = hex;
+        _syncingColor = false;
+    }
+}

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Palitra.App;
 using Palitra.Core;
 using Xunit;
@@ -30,11 +31,19 @@ internal sealed class Rig
     public MainWindow Window { get; }
     public List<string> Ran { get; } = [];
 
-    public Rig()
+    public Rig(ITool? tool = null)
     {
+        Ops.Tool = tool;
         Window = new MainWindow(Ops, Dialogs, Clipboard) { Width = 1200, Height = 800 };
         Window.CommandRan += Ran.Add;
         Window.Show();
+    }
+
+    /// <summary>Closes the window and lets the posted close prompt run.</summary>
+    public void Close()
+    {
+        Window.Close();
+        Dispatcher.UIThread.RunJobs();
     }
 
     public void Press(Key key, KeyModifiers modifiers = KeyModifiers.None) =>
