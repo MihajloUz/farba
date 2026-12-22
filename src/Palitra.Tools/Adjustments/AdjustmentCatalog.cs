@@ -24,5 +24,6 @@ public static class AdjustmentCatalog
         InvertAlpha.Create(),
         new SliderAdjustment("invert-colors", "Invert colors", [],
             (_, _) => ColorMath.Lookup(ColorMath.Table(v => 255 - v))),
+        Sepia.Create(),
     ];
 }
