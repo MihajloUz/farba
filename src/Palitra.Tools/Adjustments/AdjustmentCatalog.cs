@@ -32,5 +32,6 @@ public static class AdjustmentCatalog
         Levels.Create(),
         Posterize.Create(),
         Sepia.Create(),
+        TemperatureTint.Create(),
     ];
 }
