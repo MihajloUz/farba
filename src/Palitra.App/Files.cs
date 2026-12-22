@@ -107,7 +107,8 @@ public sealed partial class MainWindow
         }
         catch (Exception e)
         {
-            await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {e.Message}");
+            await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {e.Message.TrimEnd('.')}. "
+                + "The picture is still open and not saved.");
             // A file that may not be written can still be saved somewhere else.
             return e is UnauthorizedAccessException && await TrySave(tab, null, offer: offer);
         }
