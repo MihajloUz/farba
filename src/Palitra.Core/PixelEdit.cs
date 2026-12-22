@@ -27,6 +27,7 @@ internal sealed class Tile(RectI area, Bgra[] before)
 internal sealed class EditTransaction(Document document, Layer layer, string name) : IEditTransaction
 {
     private readonly Dictionary<(int, int), Tile> _tiles = [];
+    private readonly SelectionMask _selection = document.Selection.Mask;
     private bool _ended;
 
     public Surface Target { get; } = layer.Surface;
@@ -53,7 +54,9 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
     {
         if (_ended) return;
         End();
-        if (_tiles.Count == 0) return;
+        var selection = document.Selection.Mask;
+        bool selectionChanged = !selection.SameAs(_selection);
+        if (_tiles.Count == 0 && !selectionChanged) return;
 
         Tile[] tiles = [.. _tiles.Values];
         foreach (var tile in tiles)
@@ -61,13 +64,14 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
             tile.After = Tile.Read(Target, tile.Area);
             document.Invalidate(tile.Area);
         }
-        document.History.Push(new PixelEntry(name, layer, tiles));
+        document.History.Push(new PixelEntry(name, layer, tiles, _selection, selection));
     }
 
     public void Dispose()
     {
         if (_ended) return;
         End();
+        document.SetMask(_selection);
         foreach (var tile in _tiles.Values)
         {
             tile.Write(Target, tile.Before);
@@ -82,15 +86,17 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
     }
 }
 
-internal sealed class PixelEntry(string name, Layer layer, Tile[] tiles) : IHistoryEntry
+internal sealed class PixelEntry(
+    string name, Layer layer, Tile[] tiles, SelectionMask selectionBefore, SelectionMask selectionAfter) : IHistoryEntry
 {
     public string Name => name;
 
-    public void Undo(Document document) => Apply(document, t => t.Before);
-    public void Redo(Document document) => Apply(document, t => t.After);
+    public void Undo(Document document) => Apply(document, t => t.Before, selectionBefore);
+    public void Redo(Document document) => Apply(document, t => t.After, selectionAfter);
 
-    private void Apply(Document document, Func<Tile, Bgra[]> pixels)
+    private void Apply(Document document, Func<Tile, Bgra[]> pixels, SelectionMask selection)
     {
+        if (!selectionBefore.SameAs(selectionAfter)) document.SetMask(selection);
         foreach (var tile in tiles)
         {
             tile.Write(layer.Surface, pixels(tile));

@@ -25,7 +25,7 @@ public readonly record struct RectI(int X, int Y, int Width, int Height)
 
 public sealed class Surface
 {
-    private readonly Bgra[] _pixels;
+    private Bgra[] _pixels;
 
     public Surface(int width, int height)
     {
@@ -36,8 +36,8 @@ public sealed class Surface
         _pixels = new Bgra[checked(width * height)];
     }
 
-    public int Width { get; }
-    public int Height { get; }
+    public int Width { get; private set; }
+    public int Height { get; private set; }
 
     public Bgra this[int x, int y]
     {
@@ -50,6 +50,40 @@ public sealed class Surface
         ArgumentOutOfRangeException.ThrowIfNegative(y);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, Height);
         return _pixels.AsSpan(y * Width, Width);
+    }
+
+    internal void Flip(bool horizontal)
+    {
+        if (horizontal)
+            for (int y = 0; y < Height; y++) Row(y).Reverse();
+        else
+            for (int y = 0; y < Height / 2; y++)
+            {
+                var top = Row(y);
+                var bottom = Row(Height - 1 - y);
+                for (int x = 0; x < Width; x++) (top[x], bottom[x]) = (bottom[x], top[x]);
+            }
+    }
+
+    /// <summary>Turns in place, so history entries keep pointing at the same surface.</summary>
+    internal void Rotate(Rotation rotation)
+    {
+        if (rotation == Rotation.Half)
+        {
+            _pixels.AsSpan().Reverse();
+            return;
+        }
+
+        var turned = new Bgra[_pixels.Length];
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                int newX = rotation == Rotation.Clockwise90 ? Height - 1 - y : y;
+                int newY = rotation == Rotation.Clockwise90 ? x : Width - 1 - x;
+                turned[newY * Height + newX] = _pixels[y * Width + x];
+            }
+        _pixels = turned;
+        (Width, Height) = (Height, Width);
     }
 
     public Surface Clone()

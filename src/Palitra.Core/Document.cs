@@ -15,15 +15,6 @@ public sealed class Layer(string name, Surface surface)
     public Surface Surface { get; internal set; } = surface;
 }
 
-/// <summary>An empty selection means the whole canvas is editable.</summary>
-public sealed class Selection
-{
-    public bool IsEmpty => Bounds.IsEmpty;
-    public RectI Bounds { get; internal set; }
-    public byte Coverage(int x, int y) =>
-        IsEmpty ? (byte)255 : throw new NotImplementedException("Plan task 2");
-}
-
 public interface IHistoryEntry
 {
     string Name { get; }
@@ -66,8 +57,18 @@ public sealed partial class Document
     public int Width { get; internal set; }
     public int Height { get; internal set; }
     public IReadOnlyList<Layer> Layers => _layers;
-    public int ActiveLayerIndex { get; set; }
-    public Selection Selection { get; } = new();
+    private int _activeLayer;
+
+    public int ActiveLayerIndex
+    {
+        get => _activeLayer;
+        set
+        {
+            CheckLayer(value);
+            _activeLayer = value;
+        }
+    }
+    public Selection Selection { get; } = new(SelectionMask.None);
     public History History { get; }
     public bool IsDirty => History.IsDirty;
 
