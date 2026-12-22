@@ -78,6 +78,9 @@ tool with a live edit listens to them and reapplies the edit.
 Tools blend with `Blending.Blend(bottom, top, mode, opacity)` from Core, the
 same function the compositor uses.
 
+Tolerance (fill, magic wand) is a percentage of the full channel range: two pixels
+match when no channel differs by more than that, premultiplied by default.
+
 Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the document.
 
 The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting

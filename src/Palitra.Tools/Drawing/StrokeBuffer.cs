@@ -1,0 +1,57 @@
+using Palitra.Core;
+
+namespace Palitra.Tools.Drawing;
+
+/// <summary>
+/// Keeps, for the pixels one stroke has reached, their value before the stroke and the
+/// strongest coverage so far. Each pixel is recomputed from its original, so overlapping
+/// segments do not build up.
+/// </summary>
+internal sealed class StrokeBuffer(
+    Surface target, Func<int, int, byte> selection, Func<Bgra, float, Bgra> paint)
+{
+    private const int Size = 64;
+
+    private sealed class Tile
+    {
+        public readonly Bgra[] Original = new Bgra[Size * Size];
+        public readonly byte[] Coverage = new byte[Size * Size];
+    }
+
+    private readonly Dictionary<(int, int), Tile> _tiles = [];
+
+    /// <summary>Applies coverage for the pixels starting at (x, y). The run must be on the canvas.</summary>
+    public void PaintRow(int x, int y, ReadOnlySpan<byte> coverage)
+    {
+        var row = target.Row(y);
+        Tile? tile = null;
+        int tileX = -1;
+        for (int i = 0; i < coverage.Length; i++, x++)
+        {
+            byte value = coverage[i];
+            if (value == 0) continue;
+            if (x / Size != tileX)
+            {
+                tileX = x / Size;
+                tile = TileAt(tileX, y / Size);
+            }
+            int at = y % Size * Size + x % Size;
+            if (value <= tile!.Coverage[at]) continue;
+            tile.Coverage[at] = value;
+            float strength = value / 255f * (selection(x, y) / 255f);
+            row[x] = paint(tile.Original[at], strength);
+        }
+    }
+
+    private Tile TileAt(int tx, int ty)
+    {
+        if (_tiles.TryGetValue((tx, ty), out var tile)) return tile;
+        tile = new Tile();
+        int left = tx * Size, top = ty * Size;
+        int width = Math.Min(Size, target.Width - left), height = Math.Min(Size, target.Height - top);
+        for (int y = 0; y < height; y++)
+            target.Row(top + y).Slice(left, width).CopyTo(tile.Original.AsSpan(y * Size));
+        _tiles.Add((tx, ty), tile);
+        return tile;
+    }
+}
