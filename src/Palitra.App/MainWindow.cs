@@ -13,7 +13,7 @@ namespace Palitra.App;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly IImageOps _ops;
+    private readonly IBackend _backend;
     private readonly IDialogs _dialogs;
     private readonly IImageClipboard _clipboard;
     private readonly List<ImageTab> _tabs = [];
@@ -31,12 +31,12 @@ public sealed partial class MainWindow : Window
     private bool _syncing;
     private bool _refreshQueued;
 
-    public MainWindow(IImageOps ops, IDialogs dialogs, IImageClipboard clipboard)
+    public MainWindow(IBackend backend, IDialogs dialogs, IImageClipboard clipboard)
     {
-        _ops = ops;
+        _backend = backend;
         _dialogs = dialogs;
         _clipboard = clipboard;
-        Canvas = new CanvasView(ops);
+        Canvas = new CanvasView();
         Context = new ToolContext(Blank(800, 600));
         MinWidth = 720;
         MinHeight = 480;
@@ -49,6 +49,7 @@ public sealed partial class MainWindow : Window
 
         Canvas.PointerAt += p => _position.Text = p is { } at ? $"{Math.Floor(at.X)}, {Math.Floor(at.Y)}" : "";
         Canvas.ViewChanged += RefreshZoom;
+        Context.SettingsChanged += Canvas.InvalidateVisual;
         Canvas.StrokeEnded += AfterStroke;
         Context.SettingsChanged += RefreshSoon;
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Bubble);
@@ -75,6 +76,16 @@ public sealed partial class MainWindow : Window
     public string ToolId { get; private set; } = "";
     public int TabCount => _tabs.Count;
     public Document ActiveDocument => ActiveTab.Document;
+
+    /// <summary>Puts a document in the first tab, replacing the blank one. Used for the sample picture.</summary>
+    public void ShowSample(Document document)
+    {
+        var blank = ActiveTab;
+        _untitled = 0;
+        AddTab(document, null);
+        _tabs.Remove(blank);
+        RefreshAll();
+    }
     private ImageTab ActiveTab => _active!;
     public event Action<string>? CommandRan;
 
@@ -340,7 +351,7 @@ public sealed partial class MainWindow : Window
         base.OnClosing(e);
         if (e.Cancel || _closeConfirmed) return;
         Canvas.FinishEdit();
-        if (!_tabs.Any(t => _ops.IsDirty(t.Document))) return;
+        if (!_tabs.Any(t => t.Document.IsDirty)) return;
         e.Cancel = true;
         // Posted so that Close() is not called again from inside this event.
         if (!_asking) Dispatcher.UIThread.Post(() => Guard(ConfirmClose));
@@ -364,7 +375,7 @@ public sealed partial class MainWindow : Window
     private ITool? ToolFor(string id)
     {
         if (!_toolInstances.TryGetValue(id, out var tool))
-            _toolInstances[id] = tool = _ops.CreateTool(id, Context);
+            _toolInstances[id] = tool = _backend.CreateTool(id, Context);
         return tool;
     }
 
@@ -423,7 +434,7 @@ public sealed partial class MainWindow : Window
         foreach (var (id, button) in _toolButtons) button.IsChecked = id == ToolId;
         _hint.Text = ToolCatalog.Get(ToolId).Hint;
         _size.Text = $"{ActiveDocument.Width} × {ActiveDocument.Height}";
-        Title = $"{ActiveTab.Name}{(_ops.IsDirty(ActiveDocument) ? "*" : "")} - {AppInfo.Name}";
+        Title = $"{ActiveTab.Name}{(ActiveDocument.IsDirty ? "*" : "")} - {AppInfo.Name}";
         Canvas.InvalidateVisual();
     }
 
@@ -440,6 +451,7 @@ public sealed partial class MainWindow : Window
     {
         if (_active is null) return;
         _syncing = true;
+        Context.ImagePixelsPerScreenPixel = 1 / _active.View.Zoom;
         _zoomBox.Text = $"{_active.View.Zoom * 100:0.#}%";
         _zoomSlider.Value = ToSlider(_active.View.Zoom);
         _syncing = false;
@@ -462,7 +474,7 @@ public sealed partial class MainWindow : Window
                         new Image { Source = tab.Thumbnail(56), MaxWidth = 56, MaxHeight = 36 },
                         new TextBlock
                         {
-                            Text = tab.Name + (_ops.IsDirty(tab.Document) ? " *" : ""), FontSize = 12,
+                            Text = tab.Name + (tab.Document.IsDirty ? " *" : ""), FontSize = 12,
                             VerticalAlignment = VerticalAlignment.Center,
                         },
                         close,

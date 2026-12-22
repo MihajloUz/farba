@@ -1,3 +1,5 @@
+using Avalonia.Input;
+using Avalonia.Threading;
 using Palitra.Core;
 
 namespace Palitra.App;
@@ -43,7 +45,7 @@ public sealed partial class MainWindow
         Document document;
         try
         {
-            document = _ops.Load(path);
+            document = _backend.Load(path);
         }
         catch (Exception e)
         {
@@ -60,7 +62,7 @@ public sealed partial class MainWindow
         if (path is null) return false;
         try
         {
-            _ops.Save(tab.Document, path);
+            _backend.Save(tab.Document, path);
         }
         catch (Exception e)
         {
@@ -85,7 +87,7 @@ public sealed partial class MainWindow
 
     private async Task SaveAll()
     {
-        foreach (var tab in _tabs.Where(t => _ops.IsDirty(t.Document)).ToList())
+        foreach (var tab in _tabs.Where(t => t.Document.IsDirty).ToList())
         {
             Show(tab);
             if (!await TrySave(tab, tab.Path)) return;
@@ -95,7 +97,7 @@ public sealed partial class MainWindow
     /// <summary>Returns true if the tab's work is saved or the user chose to drop it.</summary>
     private async Task<bool> MayClose(ImageTab tab)
     {
-        if (!_ops.IsDirty(tab.Document)) return true;
+        if (!tab.Document.IsDirty) return true;
         Show(tab);
         return await _dialogs.AskUnsaved(tab.Name) switch
         {
@@ -141,48 +143,107 @@ public sealed partial class MainWindow
         Close();
     }
 
-    private async Task Copy(bool merged) => await _clipboard.Set(_ops.Copy(ActiveDocument, merged));
+    private async Task Copy(bool merged) => await _clipboard.Set(ActiveDocument.CopySelection(merged));
 
     private async Task Cut()
     {
         await Copy(false);
-        _ops.Erase(ActiveDocument, new Bgra(255, 255, 255, 0));
+        ActiveDocument.EraseSelection(new Bgra(255, 255, 255, 0));
+    }
+
+    /// <summary>Where a paste lands: the top left visible pixel of the image.</summary>
+    private (int X, int Y) PasteCorner()
+    {
+        var at = ActiveTab.View.ToImage(default);
+        return ((int)Math.Clamp(Math.Ceiling(at.X), 0, ActiveDocument.Width - 1),
+            (int)Math.Clamp(Math.Ceiling(at.Y), 0, ActiveDocument.Height - 1));
     }
 
     private async Task Paste(bool newLayer)
     {
         if (await _clipboard.Get() is not { } pixels) return;
-        _ops.Paste(ActiveDocument, pixels, newLayer);
+        var (x, y) = PasteCorner();
+        var document = ActiveDocument;
+        if (newLayer) document.AddLayer($"Layer {document.Layers.Count + 1}", pixels, x, y);
+        else document.Paste(pixels, x, y);
         SelectTool("move-pixels");
     }
 
     private async Task PasteAsImage()
     {
         if (await _clipboard.Get() is not { } pixels) return;
-        var document = new Document(pixels.Width, pixels.Height);
-        for (var y = 0; y < pixels.Height; y++) pixels.Row(y).CopyTo(document.Layers[0].Surface.Row(y));
-        AddTab(document, null);
+        AddTab(new Document(pixels.Width, pixels.Height, [new Layer("Background", pixels)]), null);
     }
 
     private async Task ImportLayer()
     {
         if (await _dialogs.PickOpen() is not { } path) return;
-        var source = _ops.Load(path);
-        _ops.Paste(ActiveDocument, _ops.Copy(source, merged: true), newLayer: true);
+        var source = _backend.Load(path);
+        var name = System.IO.Path.GetFileNameWithoutExtension(path);
+        ActiveDocument.AddLayer(name, source.CopySelection(merged: true), 0, 0);
     }
 
-    private async Task AskSize(string title, Action<Document, int, int> apply)
+    /// <summary>Shows the wait cursor while a long change runs on a large image.</summary>
+    private async Task Busy(Action change)
+    {
+        var large = (long)ActiveDocument.Width * ActiveDocument.Height > 1_000_000;
+        if (large)
+        {
+            Cursor = new Cursor(StandardCursorType.Wait);
+            // Let the cursor reach the screen before the UI thread is taken.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+        try
+        {
+            change();
+        }
+        finally
+        {
+            if (large) Cursor = Cursor.Default;
+        }
+    }
+
+    private async Task ResizeImage()
     {
         var document = ActiveDocument;
-        if (await _dialogs.AskSize(title, document.Width, document.Height) is { } size)
-            apply(document, size.Width, size.Height);
+        if (await _dialogs.AskResize(document.Width, document.Height) is { } r)
+            await Busy(() => document.Resize(r.Width, r.Height, r.Mode));
+    }
+
+    private async Task ResizeCanvas()
+    {
+        var document = ActiveDocument;
+        if (await _dialogs.AskCanvas(document.Width, document.Height) is not { } c) return;
+        var fill = c.Fill switch
+        {
+            CanvasFill.Primary => Context.Primary,
+            CanvasFill.Secondary => Context.Secondary,
+            CanvasFill.White => new Bgra(255, 255, 255, 255),
+            CanvasFill.Black => new Bgra(0, 0, 0, 255),
+            _ => default,
+        };
+        await Busy(() => document.ResizeCanvas(c.Width, c.Height, c.Anchor, fill));
+    }
+
+    private Task DeleteLayer()
+    {
+        var document = ActiveDocument;
+        if (document.Layers.Count > 1) document.DeleteLayer(document.ActiveLayerIndex);
+        return Task.CompletedTask;
+    }
+
+    private Task MergeDown()
+    {
+        var document = ActiveDocument;
+        if (document.ActiveLayerIndex > 0) document.MergeLayerDown(document.ActiveLayerIndex);
+        return Task.CompletedTask;
     }
 
     private Task ToggleVisibility()
     {
         var document = ActiveDocument;
         var layer = document.Layers[document.ActiveLayerIndex];
-        _ops.SetLayer(document, document.ActiveLayerIndex, Properties(layer) with { Visible = !layer.Visible });
+        document.SetLayerProperties(document.ActiveLayerIndex, Properties(layer) with { Visible = !layer.Visible });
         return Task.CompletedTask;
     }
 
@@ -191,7 +252,7 @@ public sealed partial class MainWindow
         var document = ActiveDocument;
         var index = document.ActiveLayerIndex;
         if (await _dialogs.AskLayer(Properties(document.Layers[index])) is { } properties)
-            _ops.SetLayer(document, index, properties);
+            document.SetLayerProperties(index, properties);
     }
 
     private Task GoToLayer(int by)

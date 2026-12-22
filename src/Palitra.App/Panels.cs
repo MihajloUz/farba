@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         _historyList.Children.Clear();
         var document = ActiveDocument;
         var entries = document.History.Entries;
-        var position = _ops.HistoryPosition(document);
+        var position = document.History.Position;
         for (var i = -1; i < entries.Count; i++)
         {
             var target = i + 1;
@@ -82,9 +82,9 @@ public sealed partial class MainWindow
     private Task JumpTo(int target)
     {
         Canvas.FinishEdit();
-        var steps = target - _ops.HistoryPosition(ActiveDocument);
-        for (var i = 0; i < Math.Abs(steps); i++)
-            _ops.Apply(ActiveDocument, steps < 0 ? ImageOp.Undo : ImageOp.Redo);
+        var history = ActiveDocument.History;
+        while (history.Position > target && history.CanUndo) history.Undo();
+        while (history.Position < target && history.CanRedo) history.Redo();
         return Task.CompletedTask;
     }
 
@@ -126,7 +126,7 @@ public sealed partial class MainWindow
         var from = document.ActiveLayerIndex;
         var to = allTheWay ? (direction > 0 ? document.Layers.Count - 1 : 0)
             : Math.Clamp(from + direction, 0, document.Layers.Count - 1);
-        if (to != from) _ops.MoveLayer(document, from, to);
+        if (to != from) document.MoveLayer(from, to);
         return Task.CompletedTask;
     });
 
@@ -141,7 +141,7 @@ public sealed partial class MainWindow
             var visible = new CheckBox { IsChecked = layer.Visible, Focusable = false, MinWidth = 0 };
             visible.IsCheckedChanged += (_, _) => Guard(() =>
             {
-                _ops.SetLayer(ActiveDocument, index, Properties(layer) with { Visible = visible.IsChecked == true });
+                ActiveDocument.SetLayerProperties(index, Properties(layer) with { Visible = visible.IsChecked == true });
                 return Task.CompletedTask;
             });
             var thumbnail = new Image { Width = 36, Height = 28, Source = LayerThumbnail(layer) };

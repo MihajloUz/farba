@@ -36,7 +36,7 @@ public sealed class ImageTab
     public event Action? Invalidated;
 
     /// <summary>Composites what changed and returns that area.</summary>
-    public RectI Compose(IImageOps ops)
+    public RectI Compose()
     {
         if (Composite.Width != Document.Width || Composite.Height != Document.Height)
         {
@@ -49,11 +49,11 @@ public sealed class ImageTab
 
         if (area == Whole)
         {
-            ops.Render(Document, area, Composite);
+            Compositor.Render(Document, area, Composite);
             return area;
         }
         var part = new Surface(area.Width, area.Height);
-        ops.Render(Document, area, part);
+        Compositor.Render(Document, area, part);
         for (var y = 0; y < area.Height; y++) part.Row(y).CopyTo(Composite.Row(area.Y + y)[area.X..]);
         return area;
     }

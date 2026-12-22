@@ -25,8 +25,12 @@ public sealed partial class MainWindow
     private void Look(string id, string title, Action run, params KeyGesture[] keys) =>
         Add(id, title, () => { run(); return Task.CompletedTask; }, false, keys);
 
-    private void Op(string id, string title, ImageOp op, params KeyGesture[] keys) =>
-        Edit(id, title, () => { _ops.Apply(ActiveDocument, op); return Task.CompletedTask; }, keys);
+    private void Op(string id, string title, Action<Document> change, params KeyGesture[] keys) =>
+        Edit(id, title, () => { change(ActiveDocument); return Task.CompletedTask; }, keys);
+
+    /// <summary>For changes that can take most of a second on a large image.</summary>
+    private void Slow(string id, string title, Action<Document> change, params KeyGesture[] keys) =>
+        Edit(id, title, () => Busy(() => change(ActiveDocument)), keys);
 
     private void BuildCommands()
     {
@@ -40,22 +44,19 @@ public sealed partial class MainWindow
         Edit("file.close", "_Close image", () => CloseTab(ActiveTab), G(K.W, C), G(K.F4, C));
         Edit("file.exit", "E_xit", () => { Close(); return Task.CompletedTask; });
 
-        Add("edit.undo", "_Undo", () => History(ImageOp.Undo), false, G(K.Z, C));
-        Add("edit.redo", "_Redo", () => History(ImageOp.Redo), false, G(K.Y, C));
+        Add("edit.undo", "_Undo", () => History(undo: true), false, G(K.Z, C));
+        Add("edit.redo", "_Redo", () => History(undo: false), false, G(K.Y, C));
         Edit("edit.cut", "Cu_t", Cut, G(K.X, C), G(K.Delete, S));
         Edit("edit.copy", "_Copy", () => Copy(false), G(K.C, C), G(K.Insert, C));
         Edit("edit.copyMerged", "Copy _merged", () => Copy(true), G(K.C, C | S));
         Edit("edit.paste", "_Paste", () => Paste(false), G(K.V, C), G(K.Insert, S));
         Edit("edit.pasteLayer", "Paste as new _layer", () => Paste(true), G(K.V, C | S));
         Edit("edit.pasteImage", "Paste as new _image", PasteAsImage, G(K.V, C | A));
-        Edit("edit.erase", "_Erase selection",
-            () => { _ops.Erase(ActiveDocument, default); return Task.CompletedTask; }, G(K.Delete));
-        Edit("edit.fill", "_Fill selection",
-            () => { _ops.Fill(ActiveDocument, Context.Primary); return Task.CompletedTask; }, G(K.Back));
-        Edit("edit.fillSecondary", "Fill with secondary color",
-            () => { _ops.Fill(ActiveDocument, Context.Secondary); return Task.CompletedTask; }, G(K.Back, S));
-        Op("edit.invertSelection", "In_vert selection", ImageOp.InvertSelection, G(K.I, C));
-        Op("edit.selectAll", "Select _all", ImageOp.SelectAll, G(K.A, C));
+        Op("edit.erase", "_Erase selection", d => d.EraseSelection(default), G(K.Delete));
+        Op("edit.fill", "_Fill selection", d => d.FillSelection(Context.Primary), G(K.Back));
+        Op("edit.fillSecondary", "Fill with secondary color", d => d.FillSelection(Context.Secondary), G(K.Back, S));
+        Op("edit.invertSelection", "In_vert selection", d => d.InvertSelection(), G(K.I, C));
+        Op("edit.selectAll", "Select _all", d => d.SelectAll(), G(K.A, C));
         Add("edit.deselect", "_Deselect", Deselect, false, G(K.D, C), G(K.Enter));
         Look("tool.finish", "Finish", () => Canvas.FinishEdit(), G(K.Escape));
 
@@ -69,25 +70,31 @@ public sealed partial class MainWindow
         Look("view.themeLight", "Light", () => SetTheme(ThemeVariant.Light));
         Look("view.themeDark", "Dark", () => SetTheme(ThemeVariant.Dark));
 
-        Op("image.crop", "_Crop to selection", ImageOp.Crop, G(K.X, C | S));
-        Edit("image.resize", "_Resize…", () => AskSize("Resize", _ops.Resize), G(K.R, C));
-        Edit("image.canvasSize", "Canvas _size…", () => AskSize("Canvas size", _ops.CanvasSize), G(K.R, C | S));
-        Op("image.flipHorizontal", "Flip _horizontal", ImageOp.FlipHorizontal);
-        Op("image.flipVertical", "Flip _vertical", ImageOp.FlipVertical);
-        Op("image.rotateCw", "Rotate 90° clock_wise", ImageOp.RotateClockwise, G(K.H, C));
-        Op("image.rotateCcw", "Rotate 90° cou_nterclockwise", ImageOp.RotateCounterClockwise, G(K.G, C));
-        Op("image.rotate180", "Rotate _180°", ImageOp.Rotate180);
-        Op("image.flatten", "_Flatten", ImageOp.Flatten, G(K.F, C | S));
+        Slow("image.crop", "_Crop to selection", d => d.CropToSelection(), G(K.X, C | S));
+        Edit("image.resize", "_Resize…", ResizeImage, G(K.R, C));
+        Edit("image.canvasSize", "Canvas _size…", ResizeCanvas, G(K.R, C | S));
+        Slow("image.flipHorizontal", "Flip _horizontal", d => d.Flip(FlipAxis.Horizontal));
+        Slow("image.flipVertical", "Flip _vertical", d => d.Flip(FlipAxis.Vertical));
+        Slow("image.rotateCw", "Rotate 90° clock_wise", d => d.Rotate(Rotation.Clockwise90), G(K.H, C));
+        Slow("image.rotateCcw", "Rotate 90° cou_nterclockwise", d => d.Rotate(Rotation.CounterClockwise90), G(K.G, C));
+        Slow("image.rotate180", "Rotate _180°", d => d.Rotate(Rotation.Half));
+        Slow("image.flatten", "_Flatten", d => d.Flatten(), G(K.F, C | S));
 
-        Op("layers.add", "_Add new layer", ImageOp.AddLayer, G(K.N, C | S));
-        Op("layers.delete", "_Delete layer", ImageOp.DeleteLayer, G(K.Delete, C | S));
-        Op("layers.duplicate", "D_uplicate layer", ImageOp.DuplicateLayer, G(K.D, C | S));
-        Op("layers.merge", "_Merge layer down", ImageOp.MergeDown, G(K.M, C));
+        Op("layers.add", "_Add new layer", d => d.AddLayer(), G(K.N, C | S));
+        Edit("layers.delete", "_Delete layer", DeleteLayer, G(K.Delete, C | S));
+        Op("layers.duplicate", "D_uplicate layer", d => d.DuplicateLayer(d.ActiveLayerIndex), G(K.D, C | S));
+        Edit("layers.merge", "_Merge layer down", MergeDown, G(K.M, C));
         Edit("layers.visibility", "Show or hide layer", ToggleVisibility, G(K.OemComma, C));
         Edit("layers.import", "_Import from file…", ImportLayer);
-        Op("layers.flipHorizontal", "Flip layer _horizontal", ImageOp.FlipLayerHorizontal);
-        Op("layers.flipVertical", "Flip layer _vertical", ImageOp.FlipLayerVertical);
-        Op("layers.rotate180", "Rotate layer 180°", ImageOp.RotateLayer180);
+        Op("layers.flipHorizontal", "Flip layer _horizontal",
+            d => d.FlipLayer(d.ActiveLayerIndex, FlipAxis.Horizontal));
+        Op("layers.flipVertical", "Flip layer _vertical", d => d.FlipLayer(d.ActiveLayerIndex, FlipAxis.Vertical));
+        Op("layers.rotate180", "Rotate layer 180°", d =>
+        {
+            // A half turn is both flips. The document has no single call for one layer.
+            d.FlipLayer(d.ActiveLayerIndex, FlipAxis.Horizontal);
+            d.FlipLayer(d.ActiveLayerIndex, FlipAxis.Vertical);
+        });
         Edit("layers.goTop", "Go to top layer", () => GoToLayer(int.MaxValue / 2), G(K.PageUp, C | A));
         Edit("layers.goAbove", "Go to layer above", () => GoToLayer(1), G(K.PageUp, A));
         Edit("layers.goBelow", "Go to layer below", () => GoToLayer(-1), G(K.PageDown, A));
@@ -147,17 +154,19 @@ public sealed partial class MainWindow
         RefreshOptions();
     }
 
-    private Task History(ImageOp op)
+    private Task History(bool undo)
     {
         // Undo during a stroke or live edit only drops that edit.
-        if (!Canvas.CancelEdit()) _ops.Apply(ActiveDocument, op);
+        if (Canvas.CancelEdit()) return Task.CompletedTask;
+        if (undo) ActiveDocument.History.Undo();
+        else ActiveDocument.History.Redo();
         return Task.CompletedTask;
     }
 
     private Task Deselect()
     {
         if (Canvas.Tool?.HasLiveEdit == true) Canvas.FinishEdit();
-        else _ops.Apply(ActiveDocument, ImageOp.Deselect);
+        else ActiveDocument.Deselect();
         return Task.CompletedTask;
     }
 

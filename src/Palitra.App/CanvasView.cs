@@ -12,7 +12,6 @@ public sealed class CanvasView : Control
 {
     private const int TileSize = 512;
 
-    private readonly IImageOps _ops;
     private readonly Dictionary<(int X, int Y), WriteableBitmap> _tiles = [];
     private ImageTab? _tab;
     private Point _last;
@@ -20,9 +19,8 @@ public sealed class CanvasView : Control
     private bool _panning;
     private MouseButton _stroke = MouseButton.None;
 
-    public CanvasView(IImageOps ops)
+    public CanvasView()
     {
-        _ops = ops;
         ClipToBounds = true;
         Focusable = true;
     }
@@ -43,11 +41,17 @@ public sealed class CanvasView : Control
         set
         {
             if (_tab == value) return;
-            if (_tab is not null) _tab.Invalidated -= InvalidateVisual;
+            if (_tab is not null)
+            {
+                _tab.Invalidated -= InvalidateVisual;
+                _tab.Document.SelectionChanged -= SelectionMoved;
+            }
             _tab = value;
             _tiles.Clear();
             if (_tab is null) return;
             _tab.Invalidated += InvalidateVisual;
+            _tab.Document.SelectionChanged += SelectionMoved;
+            _selectionEdges = null;
             _tab.Invalidate(_tab.Whole);
             Place();
         }
@@ -59,11 +63,11 @@ public sealed class CanvasView : Control
     public void Invalidate(RectI area) => _tab?.Invalidate(area);
 
     /// <summary>Composites the changed area and uploads the tiles it touches.</summary>
-    public void Refresh()
+    public RectI Refresh()
     {
-        if (_tab is null) return;
-        var area = _tab.Compose(_ops);
-        if (area.IsEmpty) return;
+        if (_tab is null) return default;
+        var area = _tab.Compose();
+        if (area.IsEmpty) return area;
         var image = _tab.Whole;
         for (var ty = area.Y / TileSize; ty <= (area.Y + area.Height - 1) / TileSize; ty++)
             for (var tx = area.X / TileSize; tx <= (area.X + area.Width - 1) / TileSize; tx++)
@@ -74,6 +78,7 @@ public sealed class CanvasView : Control
                     _tiles[(tx, ty)] = tile = Bitmaps.Create(rect.Width, rect.Height);
                 Bitmaps.Write(tile, _tab.Composite, rect.X, rect.Y);
             }
+        return area;
     }
 
     private void Place()
@@ -178,8 +183,65 @@ public sealed class CanvasView : Control
             }
 
         if (PixelGrid && view.Zoom >= 2) DrawGrid(context, visible);
+        DrawSelection(context);
+        if (Tool?.Overlay is { } overlay) DrawOverlay(context, overlay);
         if (_zoomStart is { } start)
             context.DrawRectangle(null, new Pen(Palette.Brush(this, "Accent"), 1), new Rect(start, _last).Normalize());
+    }
+
+    private List<Edge>? _selectionEdges;
+
+    /// <summary>The selection border, traced again only after the selection changes.</summary>
+    public IReadOnlyList<Edge> SelectionEdges =>
+        _selectionEdges ??= _tab is null ? [] : Outline.Of(_tab.Document.Selection);
+
+    private void SelectionMoved()
+    {
+        _selectionEdges = null;
+        InvalidateVisual();
+    }
+
+    // A light line under a dark dashed one reads on any picture.
+    private static readonly Pen Under = new(Brushes.White, 1);
+    private static readonly Pen Over = new(Brushes.Black, 1, new DashStyle([4, 4], 0));
+
+    private void DrawSelection(DrawingContext context)
+    {
+        var view = _tab!.View;
+        foreach (var edge in SelectionEdges)
+        {
+            var from = view.ToView(new Point(edge.X1, edge.Y1));
+            var to = view.ToView(new Point(edge.X2, edge.Y2));
+            context.DrawLine(Under, from, to);
+            context.DrawLine(Over, from, to);
+        }
+    }
+
+    private void DrawOverlay(DrawingContext context, ToolOverlay overlay)
+    {
+        var view = _tab!.View;
+        for (var i = 0; i < overlay.Outline.Count; i++)
+        {
+            var (x1, y1) = overlay.Outline[i];
+            var (x2, y2) = overlay.Outline[(i + 1) % overlay.Outline.Count];
+            var from = view.ToView(new Point(x1, y1));
+            var to = view.ToView(new Point(x2, y2));
+            context.DrawLine(Under, from, to);
+            context.DrawLine(Over, from, to);
+        }
+
+        var edge = new Pen(Palette.Brush(this, "Accent"), 1.5);
+        foreach (var handle in overlay.Handles)
+        {
+            var at = view.ToView(new Point(handle.X, handle.Y));
+            if (handle.Kind == HandleKind.Scale)
+                context.DrawRectangle(Brushes.White, edge, new Rect(at.X - 4, at.Y - 4, 8, 8));
+            else
+            {
+                context.DrawEllipse(Brushes.White, edge, at, 5, 5);
+                if (handle.Kind == HandleKind.RotationCenter) context.DrawEllipse(edge.Brush, null, at, 1.5, 1.5);
+            }
+        }
     }
 
     private static void DrawCheckerboard(DrawingContext context, Rect area)
@@ -241,6 +303,7 @@ public sealed class CanvasView : Control
         {
             _stroke = button;
             Tool.PointerDown(Input(e, button == MouseButton.Right, e.ClickCount));
+            InvalidateVisual();
         }
         e.Handled = true;
     }
@@ -256,7 +319,11 @@ public sealed class CanvasView : Control
 
         if (_panning) Scroll(delta.X, delta.Y);
         else if (_zoomStart is not null) InvalidateVisual();
-        else if (Stroking) Tool?.PointerMove(Input(e, _stroke == MouseButton.Right));
+        else if (Stroking)
+        {
+            Tool?.PointerMove(Input(e, _stroke == MouseButton.Right));
+            InvalidateVisual();
+        }
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)

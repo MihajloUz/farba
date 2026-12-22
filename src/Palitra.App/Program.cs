@@ -23,11 +23,11 @@ public sealed class App : Application
 
             MainWindow window = null!;
             window = new MainWindow(
-                new StubImageOps(),
+                new PendingBackend(),
                 new Dialogs(() => window),
                 new SystemClipboard(() => window.Clipboard));
             desktop.MainWindow = window;
-            if (args.Contains("--demo")) Demo.Paint(window.ActiveDocument);
+            if (args.Contains("--demo")) window.ShowSample(Demo.Create());
             foreach (var path in args.Where(a => !a.StartsWith("--"))) window.OpenWhenShown(path);
         }
         base.OnFrameworkInitializationCompleted();

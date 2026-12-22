@@ -8,6 +8,7 @@ using Palitra.Core;
 namespace Palitra.App;
 
 public enum CloseChoice { Save, Discard, Cancel }
+public enum CanvasFill { Transparent, Primary, Secondary, White, Black }
 
 public interface IDialogs
 {
@@ -15,6 +16,8 @@ public interface IDialogs
     Task<string?> PickOpen();
     Task<string?> PickSave(string suggestedName);
     Task<(int Width, int Height)?> AskSize(string title, int width, int height);
+    Task<(int Width, int Height, Resampling Mode)?> AskResize(int width, int height);
+    Task<(int Width, int Height, Anchor Anchor, CanvasFill Fill)?> AskCanvas(int width, int height);
     Task<LayerProperties?> AskLayer(LayerProperties current);
     Task ShowError(string message);
 }
@@ -114,10 +117,36 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
 
     public async Task<(int Width, int Height)?> AskSize(string title, int width, int height)
     {
-        var w = Number(width, 30000);
-        var h = Number(height, 30000);
+        var w = Number(width, Document.MaxDimension);
+        var h = Number(height, Document.MaxDimension);
         return await Ask<(int, int)?>(title, Form(("Width (px)", w), ("Height (px)", h)),
             ("OK", () => ((int)(w.Value ?? width), (int)(h.Value ?? height))),
+            ("Cancel", () => null));
+    }
+
+    private static ComboBox Pick<T>(T selected) where T : struct, Enum =>
+        new() { ItemsSource = Enum.GetValues<T>(), SelectedItem = selected, Width = 180 };
+
+    public async Task<(int Width, int Height, Resampling Mode)?> AskResize(int width, int height)
+    {
+        var w = Number(width, Document.MaxDimension);
+        var h = Number(height, Document.MaxDimension);
+        var mode = Pick(Resampling.Bicubic);
+        return await Ask<(int, int, Resampling)?>("Resize", Form(("Width (px)", w), ("Height (px)", h), ("Resampling", mode)),
+            ("OK", () => ((int)(w.Value ?? width), (int)(h.Value ?? height), (Resampling)mode.SelectedItem!)),
+            ("Cancel", () => null));
+    }
+
+    public async Task<(int Width, int Height, Anchor Anchor, CanvasFill Fill)?> AskCanvas(int width, int height)
+    {
+        var w = Number(width, Document.MaxDimension);
+        var h = Number(height, Document.MaxDimension);
+        var anchor = Pick(Anchor.TopLeft);
+        var fill = Pick(CanvasFill.Secondary);
+        return await Ask<(int, int, Anchor, CanvasFill)?>("Canvas size",
+            Form(("Width (px)", w), ("Height (px)", h), ("Keep at", anchor), ("Fill new space", fill)),
+            ("OK", () => ((int)(w.Value ?? width), (int)(h.Value ?? height),
+                (Anchor)anchor.SelectedItem!, (CanvasFill)fill.SelectedItem!)),
             ("Cancel", () => null));
     }
 

@@ -11,7 +11,7 @@ public class CloseTests
     private static Rig DirtyRig(CloseChoice choice)
     {
         var rig = new Rig();
-        rig.Ops.MakeDirty(rig.Window.ActiveDocument);
+        rig.Window.ActiveDocument.AddLayer();
         rig.Dialogs.Choice = choice;
         return rig;
     }
@@ -31,7 +31,7 @@ public class CloseTests
         var rig = DirtyRig(CloseChoice.Discard);
         rig.Close();
         Assert.False(rig.Window.IsVisible);
-        Assert.DoesNotContain(rig.Ops.Calls, c => c.StartsWith("Save"));
+        Assert.Empty(rig.Backend.Saved);
     });
 
     [Fact]
@@ -41,7 +41,7 @@ public class CloseTests
         rig.Dialogs.SavePath = "/tmp/picture.png";
         rig.Close();
         Assert.False(rig.Window.IsVisible);
-        Assert.Contains("Save /tmp/picture.png", rig.Ops.Calls);
+        Assert.Equal(["/tmp/picture.png"], rig.Backend.Saved);
     });
 
     [Fact]
@@ -49,7 +49,7 @@ public class CloseTests
     {
         var rig = DirtyRig(CloseChoice.Save);
         rig.Dialogs.SavePath = "/tmp/picture.png";
-        rig.Ops.SaveError = new IOException("The disk is full.");
+        rig.Backend.SaveError = new IOException("The disk is full.");
         rig.Close();
         Assert.True(rig.Window.IsVisible);
         Assert.Contains("The disk is full.", Assert.Single(rig.Dialogs.Errors));
@@ -81,7 +81,7 @@ public class FileTests
     public Task Unreadable_file_shows_an_error_and_opens_no_tab() => Ui.Run(() =>
     {
         var rig = new Rig();
-        rig.Ops.LoadError = new InvalidDataException("The file is damaged.");
+        rig.Backend.LoadError = new InvalidDataException("The file is damaged.");
         rig.Dialogs.OpenPath = "/tmp/broken.png";
 
         rig.Press(Key.O, KeyModifiers.Control);
@@ -122,17 +122,29 @@ public class FileTests
         rig.Window.ActiveDocument.Layers[0].Surface[1, 1] = new Bgra(9, 8, 7, 255);
         rig.Press(Key.C, KeyModifiers.Control);
         Assert.Equal(new Bgra(9, 8, 7, 255), rig.Clipboard.Content![1, 1]);
-        Assert.Contains("Copy merged=False", rig.Ops.Calls);
+    });
+
+    [Theory]
+    [InlineData(Key.X, KeyModifiers.Control, 255)]
+    [InlineData(Key.Delete, KeyModifiers.None, 0)]
+    public Task Cut_leaves_transparent_white_and_erase_transparent_black(
+        Key key, KeyModifiers modifiers, byte channel) => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Press(Key.A, KeyModifiers.Control);
+        rig.Press(key, modifiers);
+        Assert.Equal(new Bgra(channel, channel, channel, 0), rig.Window.ActiveDocument.Layers[0].Surface[0, 0]);
     });
 
     [Fact]
-    public Task Cut_leaves_transparent_white_and_erase_leaves_transparent_black() => Ui.Run(() =>
+    public Task Selecting_all_outlines_the_whole_image() => Ui.Run(() =>
     {
         var rig = new Rig();
-        rig.Press(Key.X, KeyModifiers.Control);
-        rig.Press(Key.Delete);
-        Assert.Contains("Erase 255,0", rig.Ops.Calls);
-        Assert.Contains("Erase 0,0", rig.Ops.Calls);
+        Assert.Empty(rig.Window.Canvas.SelectionEdges);
+        rig.Press(Key.A, KeyModifiers.Control);
+        Assert.Equal(4, rig.Window.Canvas.SelectionEdges.Count);
+        rig.Press(Key.Z, KeyModifiers.Control);
+        Assert.Empty(rig.Window.Canvas.SelectionEdges);
     });
 }
 
@@ -162,12 +174,13 @@ public class CanvasTests
         var tool = new RecordingTool();
         var rig = new Rig(tool);
 
+        rig.Window.ActiveDocument.AddLayer();
         rig.Window.MouseDown(Middle(rig), MouseButton.Left);
         rig.Press(Key.Z, KeyModifiers.Control);
         rig.Window.MouseUp(Middle(rig), MouseButton.Left);
 
         Assert.Equal(["down False", "cancel"], tool.Events);
-        Assert.DoesNotContain("Undo", rig.Ops.Calls);
+        Assert.Equal(2, rig.Window.ActiveDocument.Layers.Count);
     });
 
     [Fact]
@@ -187,12 +200,10 @@ public class CanvasTests
     {
         var rig = new Rig();
         rig.Window.Canvas.Refresh();
-        rig.Ops.Calls.Clear();
 
         rig.Window.Canvas.Invalidate(new RectI(10, 10, 5, 7));
-        rig.Window.Canvas.Refresh();
 
-        Assert.Equal(["Render 5x7"], rig.Ops.Calls);
+        Assert.Equal(new RectI(10, 10, 5, 7), rig.Window.Canvas.Refresh());
     });
 
     [Theory]
@@ -218,10 +229,11 @@ public class CanvasTests
     public Task Undo_of_a_live_edit_cancels_it() => Ui.Run(() =>
     {
         var (rig, tool) = WithTool();
+        rig.Window.ActiveDocument.AddLayer();
         tool.Live = true;
         rig.Press(Key.Z, KeyModifiers.Control);
         Assert.Equal(["cancel"], tool.Events);
-        Assert.DoesNotContain("Undo", rig.Ops.Calls);
+        Assert.Equal(2, rig.Window.ActiveDocument.Layers.Count);
     });
 
     [Theory]
