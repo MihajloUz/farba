@@ -87,10 +87,11 @@ public sealed class TextTool(ToolContext context) : ITextTool
         Finish();
         _block = new Block
         {
-            // Set up now: copying the layer on the first key would delay that letter.
             Raster = new LiveRaster(context.Document, "Text"), Secondary = input.Secondary,
             X = Math.Round(input.X), Y = Math.Round(input.Y),
         };
+        // Now, so that the first letter does not wait for it.
+        _block.Raster.Prepare();
         context.SettingsChanged += Redraw;
         context.ColorsChanged += Redraw;
         Redraw();
@@ -224,6 +225,8 @@ public sealed class TextTool(ToolContext context) : ITextTool
         if (_block is not { } block) return;
         block.Layout?.Dispose();
         var layout = block.Layout = new TextLayout(context, _fonts, block.Buffer.Text, block.X, block.Y);
+
+        if (block.Buffer.Text.Length == 0 && !block.Raster.IsDrawing) return;
 
         // Generous around the lines: italics and accents reach past their advance widths.
         float spill = layout.LineHeight;

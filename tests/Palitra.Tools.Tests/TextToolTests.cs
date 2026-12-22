@@ -334,4 +334,29 @@ public class TextToolTests
 
         Assert.True(times[3] < 150, $"{times[3]:F0} ms a key");
     }
+
+    [Fact]
+    public void A_click_alone_starts_no_edit()
+    {
+        Click(20, 30);
+
+        Assert.False(_canvas.Document.History.CanUndo);
+    }
+
+    // Redo cancels any pending edit, which left the text tool holding a dead one.
+    [Fact]
+    public void Redo_between_the_click_and_the_first_letter_is_kept()
+    {
+        Start("one");
+        _tool.Finish();
+        var withOne = _canvas.Pixels();
+        _canvas.Document.History.Undo();
+
+        Click(200, 90);
+        _canvas.Document.History.Redo();
+        _tool.TypeText("two");
+        _tool.Cancel();
+
+        Assert.Equal(withOne, _canvas.Pixels());
+    }
 }
