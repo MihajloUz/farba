@@ -54,8 +54,8 @@ sealed class ToolContext { Document Document; Bgra Primary, Secondary; double Br
 ### Task 2: Documents, history, compositing (paint-net-00)
 **Files:** `src/Palitra.Core/`, `tests/Palitra.Core.Tests/`
 **Produces:** working `Document`, `History.Undo/Redo/Entries`, `Compositor`, selections with Replace/Add/Subtract/Intersect/Invert, layer operations (add, delete, duplicate, merge down, move, properties), image operations (crop, resize, canvas size, rotate, flip).
-- [ ] Failing tests: edit then undo restores exact pixels; redo reapplies; dispose without commit changes neither pixels nor history; new edit clears redo; 50% white over opaque black gives 127 or 128 per channel; hidden layers are skipped; the last layer cannot be deleted; each image operation undoes to its original size and pixels.
-- [ ] Implement, pass, commit per feature.
+- [x] Failing tests: edit then undo restores exact pixels; redo reapplies; dispose without commit changes neither pixels nor history; new edit clears redo; 50% white over opaque black gives 127 or 128 per channel; hidden layers are skipped; the last layer cannot be deleted; each image operation undoes to its original size and pixels.
+- [x] Implement, pass, commit per feature.
 
 ### Task 3: File formats (paint-net-00)
 **Files:** `src/Palitra.IO/`, `tests/Palitra.IO.Tests/`

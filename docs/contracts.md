@@ -85,8 +85,15 @@ Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the docu
 
 The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
 another command, and `Nudge` for arrow keys. Undo during a stroke or live edit
-calls `Cancel`. Handles for the move tools need an overlay contract, which the
-coordinator adds before Task 5 starts.
+calls `Cancel`.
+
+`ITool.Overlay` gives the outline and drag handles in image pixels. The app reads
+it after every call to the tool and after `SettingsChanged`, and draws it at a
+fixed screen size. The tool does the hit testing, with a radius based on
+`ToolContext.ImagePixelsPerScreenPixel`.
+
+Selection tools show the shape being dragged through `Overlay` and call
+`Document.Select` once, on pointer up: it takes about 64 ms on 4000x3000.
 
 ## Milestones
 Every `?` in `docs/parity.md` is confirmed at the proposed number. The three
