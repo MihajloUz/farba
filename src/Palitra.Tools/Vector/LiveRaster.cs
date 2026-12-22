@@ -61,8 +61,6 @@ internal sealed class LiveRaster : IDisposable
         _columns = (document.Width + Size - 1) / Size;
     }
 
-    public bool IsBlank => _painted.Count == 0;
-
     public void Draw(params ReadOnlySpan<RasterLayer> layers)
     {
         while (_masks.Count < layers.Length) _masks.Add(new Mask(_document.Width, _document.Height));
@@ -91,9 +89,20 @@ internal sealed class LiveRaster : IDisposable
         Parallel.ForEach(changed, tile => Compose(tile, drawn, selection));
     }
 
+    /// <summary>Adds a history step, unless no pixel ended up different.</summary>
     public void Commit()
     {
-        if (!IsBlank) _edit.Commit();
+        if (_painted.Any(Differs)) _edit.Commit();
+    }
+
+    private bool Differs(int tile)
+    {
+        var area = AreaOf(tile);
+        for (int y = area.Y; y < area.Y + area.Height; y++)
+            if (!_edit.Target.Row(y).Slice(area.X, area.Width)
+                    .SequenceEqual(_original.Row(y).Slice(area.X, area.Width)))
+                return true;
+        return false;
     }
 
     public void Dispose()
