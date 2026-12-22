@@ -21,14 +21,18 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, FloatingPanel> _panels = [];
     private readonly Dictionary<string, ITool?> _toolInstances = [];
     private readonly StackPanel _tabStrip = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly WrapPanel _options = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly ComboBox _toolList = new() { Width = 180, FontSize = 12, Margin = new Thickness(0, 0, 12, 0) };
+    private readonly WrapPanel _options = new() { VerticalAlignment = VerticalAlignment.Top, ItemHeight = 34 };
+    private readonly ComboBox _toolList = new()
+    {
+        Width = 180, FontSize = 12, Margin = new Thickness(0, 1, 12, 0), VerticalAlignment = VerticalAlignment.Top,
+    };
     private readonly TextBlock _hint = Status();
 
     /// <summary>Shown while a tool still has an edit that can be adjusted.</summary>
     public Button FinishButton { get; } = new()
     {
-        Content = "Finish", FontSize = 12, Focusable = false, IsVisible = false, Margin = new Thickness(0, 0, 12, 0),
+        Content = "Finish", FontSize = 12, Focusable = false, IsVisible = false, Margin = new Thickness(0, 1, 12, 0),
+        VerticalAlignment = VerticalAlignment.Top,
     };
     private readonly TextBlock _size = Status();
     private readonly TextBlock _position = Status();

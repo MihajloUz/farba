@@ -107,7 +107,8 @@ public sealed partial class MainWindow
         }
         catch (Exception e)
         {
-            await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {e.Message}");
+            await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {Reason(e, path)} "
+                + "The picture is still open and not saved.");
             // A file that may not be written can still be saved somewhere else.
             return e is UnauthorizedAccessException && await TrySave(tab, null, offer: offer);
         }
@@ -142,8 +143,23 @@ public sealed partial class MainWindow
             : $"The see-through areas are white in {file}.";
     }
 
-    private static string SuggestedName(ImageTab tab) =>
-        System.IO.Path.GetFileNameWithoutExtension(tab.Name) + (tab.Document.Layers.Count > 1 ? ".palitra" : ".png");
+    private static string Reason(Exception e, string path)
+    {
+        // ENOSPC and EDQUOT on Linux, then the two Windows codes for a full disk. The system's
+        // text names our temporary file, which means nothing to the person saving.
+        if (e is IOException { HResult: 28 or 122 or unchecked((int)0x80070070) or unchecked((int)0x80070027) })
+            return $"There is not enough space in {System.IO.Path.GetDirectoryName(path)}. "
+                + "Free some space there or save somewhere else.";
+        return e.Message.TrimEnd('.') + ".";
+    }
+
+    /// <summary>A name whose format keeps what the picture holds, or what the last save dropped.</summary>
+    private static string SuggestedName(ImageTab tab)
+    {
+        var plain = tab.Document.Layers is [{ Visible: true, Opacity: 255, BlendMode: BlendMode.Normal }];
+        var keeps = plain && tab.Loss?.Result != SaveResult.LayersLost ? ".png" : ".palitra";
+        return System.IO.Path.GetFileNameWithoutExtension(tab.Name) + keeps;
+    }
 
     /// <summary>
     /// Takes no input while a file is read or written, so the document can't change under

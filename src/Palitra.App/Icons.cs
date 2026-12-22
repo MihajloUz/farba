@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using System.Xml.Linq;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -37,6 +38,12 @@ public static class Icons
             Focusable = false,
         };
         ToolTip.SetTip(button, tip);
+        // The theme fills a disabled button grey, which looks like a pressed one.
+        button.Resources["ButtonBackgroundDisabled"] = Brushes.Transparent;
+        button.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == InputElement.IsEnabledProperty) button.Opacity = button.IsEnabled ? 1 : 0.35;
+        };
         button.Click += (_, _) => click();
         return button;
     }
