@@ -21,17 +21,20 @@ internal static class Tip
             return;
         }
 
-        double Size(StrokePoint p) => context.BrushSize * Math.Clamp(p.Pressure, 0, 1);
         // Pieces of one size each, so the width never jumps by more than about a pixel.
-        int pieces = (int)Math.Clamp(Math.Ceiling(Math.Abs(Size(to) - Size(from))), 1, 64);
+        int pieces = (int)Math.Clamp(Math.Ceiling(Math.Abs(Size(context, to) - Size(context, from))), 1, 64);
         var previous = from;
         for (int i = 1; i <= pieces; i++)
         {
             var next = from.Toward(to, (double)i / pieces);
-            Sweep(edit, buffer, context, previous.X, previous.Y, next.X, next.Y, Size(previous.Toward(next, 0.5)));
+            Sweep(edit, buffer, context, previous.X, previous.Y, next.X, next.Y, Size(context, previous.Toward(next, 0.5)));
             previous = next;
         }
     }
+
+    /// <summary>The tip's width at a point, smaller under light pressure if that is on.</summary>
+    public static double Size(ToolContext context, StrokePoint p) =>
+        context.PressureChangesSize ? context.BrushSize * Math.Clamp(p.Pressure, 0, 1) : context.BrushSize;
 
     private static void Sweep(
         IEditTransaction edit, StrokeBuffer buffer, ToolContext context,

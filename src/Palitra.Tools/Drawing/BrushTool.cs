@@ -25,14 +25,15 @@ public sealed class BrushTool(ToolContext context) : StrokeTool(context)
             Tip.Stroke(edit, buffer, Context, from, to);
             return;
         }
-        double step = Math.Max(1, Context.Spacing * Context.BrushSize);
         double length = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Y - from.Y) * (to.Y - from.Y));
         if (IsStart) _untilStamp = 0;
         else if (length == 0) return;
-        for (; _untilStamp <= length; _untilStamp += step)
+        while (_untilStamp <= length)
         {
             var at = from.Toward(to, length == 0 ? 0 : _untilStamp / length);
             Tip.Stroke(edit, buffer, Context, at, at);
+            // A share of the size just painted, which pressure may have reduced.
+            _untilStamp += Math.Max(1, Context.Spacing * Tip.Size(Context, at));
         }
         _untilStamp -= length;
     }

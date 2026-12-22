@@ -96,4 +96,19 @@ public class PressureAndSmoothingTests
 
         Assert.Equal(20, Height(70));
     }
+
+    // Spacing is a share of the size being painted, so a light stroke holds together too.
+    [Fact]
+    public void A_spaced_brush_stays_continuous_at_light_pressure()
+    {
+        _canvas.Context.PressureChangesSize = true;
+        _canvas.Context.BrushSize = 100;
+        _canvas.Context.Spacing = 0.25;
+        var tool = new BrushTool(_canvas.Context);
+
+        tool.PointerDown(Press(10, 30, 0.1f));
+        tool.PointerUp(Press(90, 30, 0.1f));
+
+        Assert.All(Enumerable.Range(10, 80), x => Assert.InRange(Height(x), 6, 10));
+    }
 }
