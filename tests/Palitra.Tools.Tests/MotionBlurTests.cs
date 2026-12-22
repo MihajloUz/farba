@@ -36,7 +36,7 @@ public class MotionBlurTests
         if (dx != 0 && dy != 0)
         {
             Assert.True(result[11, 11].G > 0 && result[9, 9].G > 0);
-            Assert.Equal(0, result[11, 9].G + result[9, 11].G > result[11, 11].G ? 1 : 0);
+            Assert.Equal((0, 0), (result[11, 9].G, result[9, 11].G));
             return;
         }
         for (int y = 0; y < 21; y++)

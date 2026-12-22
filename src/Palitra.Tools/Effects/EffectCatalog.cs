@@ -7,6 +7,8 @@ public static class EffectCatalog
     [
         new GaussianBlur(),
         new MotionBlur(),
+        PathBlur.Radial(),
+        PathBlur.Zoom(),
         new Sharpen(),
     ];
 }

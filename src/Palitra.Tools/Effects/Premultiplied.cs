@@ -17,6 +17,22 @@ internal static class Premultiplied
         return Vector128.Create(p.B * share, p.G * share, p.R * share, p.A);
     }
 
+    /// <summary>
+    /// Between pixels, counting whole numbers as pixel centers. Beyond the edge the border
+    /// pixel repeats.
+    /// </summary>
+    public static Vector128<float> At(Surface source, double x, double y)
+    {
+        int left = (int)Math.Floor(x), top = (int)Math.Floor(y);
+        float fx = (float)(x - left), fy = (float)(y - top);
+        int x0 = Math.Clamp(left, 0, source.Width - 1), x1 = Math.Clamp(left + 1, 0, source.Width - 1);
+        var upper = source.Row(Math.Clamp(top, 0, source.Height - 1));
+        var lower = source.Row(Math.Clamp(top + 1, 0, source.Height - 1));
+        var above = From(upper[x0]) * (1 - fx) + From(upper[x1]) * fx;
+        var below = From(lower[x0]) * (1 - fx) + From(lower[x1]) * fx;
+        return above * (1 - fy) + below * fy;
+    }
+
     public static Bgra ToPixel(Vector128<float> v)
     {
         float alpha = v.GetElement(3);
