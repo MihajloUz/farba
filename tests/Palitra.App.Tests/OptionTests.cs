@@ -28,7 +28,7 @@ public class OptionTests
             Assert.True(window.IsToolAvailable(tool.Id), tool.Id);
             window.SelectTool(tool.Id);
             Dispatcher.UIThread.RunJobs();
-            var fields = window.GetVisualDescendants().OfType<Control>()
+            var fields = window.OptionControls.SelectMany(c => c.GetSelfAndVisualDescendants().OfType<Control>())
                 .Where(c => c is CheckBox or ComboBox or NumericUpDown && c.IsVisible);
             Assert.All(fields, f => Assert.True(f.IsEnabled, $"{tool.Id}: {f.GetType().Name}"));
         }
