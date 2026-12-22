@@ -334,4 +334,97 @@ public class TextToolTests
 
         Assert.True(times[3] < 150, $"{times[3]:F0} ms a key");
     }
+
+    [Fact]
+    public void A_click_alone_starts_no_edit()
+    {
+        Click(20, 30);
+
+        Assert.False(_canvas.Document.History.CanUndo);
+    }
+
+    // Redo cancels any pending edit, which left the text tool holding a dead one.
+    [Fact]
+    public void Redo_between_the_click_and_the_first_letter_is_kept()
+    {
+        Start("one");
+        _tool.Finish();
+        var withOne = _canvas.Pixels();
+        _canvas.Document.History.Undo();
+
+        Click(200, 90);
+        _canvas.Document.History.Redo();
+        _tool.TypeText("two");
+        _tool.Cancel();
+
+        Assert.Equal(withOne, _canvas.Pixels());
+    }
+
+    // With an emoji font the tone has a glyph of its own, a colored square.
+    [Fact]
+    public void A_skin_tone_is_left_off_even_when_the_font_has_it()
+    {
+        var family = TextTool.FontFamilies.FirstOrDefault(f =>
+        {
+            using var face = SkiaSharp.SKTypeface.FromFamilyName(f);
+            using var font = new SkiaSharp.SKFont(face);
+            return font.ContainsGlyph(0x1F44D) && font.ContainsGlyph(0x1F3FD);
+        });
+        Assert.SkipWhen(family is null, "no installed font has emoji skin tones");
+        _canvas.Context.FontFamily = family!;
+        Bgra[] Render(string s)
+        {
+            Start(s + "a");
+            var pixels = _canvas.Pixels();
+            _tool.Cancel();
+            return pixels;
+        }
+
+        Assert.Equal(Render("\U0001F44D"), Render("\U0001F44D\U0001F3FD"));
+    }
+
+    // Stress marks, common in Ukrainian dictionaries, have no combined letter.
+    [Theory]
+    [InlineData("\u0430")] // small а
+    [InlineData("\u043E")] // small о
+    [InlineData("\u0410")] // capital А
+    [InlineData("\u0423")] // capital У
+    public void A_stress_mark_sits_above_the_middle_of_its_letter(string letter)
+    {
+        _canvas.Context.FontSize = 60;
+        List<(int X, int Y)> Ink(string s)
+        {
+            Click(100, 70);
+            _tool.TypeText(s);
+            var found = new List<(int, int)>();
+            for (int y = 0; y < 120; y++)
+                for (int x = 0; x < 300; x++)
+                    if (_canvas.Surface[x, y].A > 96) found.Add((x, y));
+            _tool.Cancel();
+            return found;
+        }
+
+        var bare = Ink(letter);
+        var mark = Ink(letter + "\u0301").Except(bare).ToList();
+
+        Assert.NotEmpty(mark);
+        double middle = (bare.Min(p => p.X) + bare.Max(p => p.X)) / 2.0;
+        Assert.InRange((mark.Min(p => p.X) + mark.Max(p => p.X)) / 2.0, middle - 5, middle + 5);
+        Assert.True(mark.Max(p => p.Y) < bare.Min(p => p.Y), "the mark runs into the letter");
+    }
+
+    // Each step back used to read the text from its start: seconds in a very long word.
+    [Fact]
+    public void Word_jumps_stay_quick_in_a_very_long_word()
+    {
+        Start(new string('a', 8000));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        Key(TextKey.Left, ctrl: true);
+        Key(TextKey.Right, ctrl: true);
+        Key(TextKey.Left, ctrl: true, shift: true);
+
+        Assert.True(clock.Elapsed.TotalMilliseconds < 500, $"{clock.Elapsed.TotalMilliseconds:F0} ms");
+        Assert.Equal(8000, _tool.SelectedText.Length);
+    }
 }

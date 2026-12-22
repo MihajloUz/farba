@@ -8,8 +8,11 @@ public sealed class PencilTool(ToolContext context) : StrokeTool(context)
     public override string Id => "pencil";
     private protected override string EntryName => "Pencil";
 
-    private protected override Func<Bgra, float, Bgra> Paint(bool secondary) =>
-        ColorPaint.For(Context, secondary);
+    private protected override PixelPaint Paint(ToolInput press, StrokeBuffer buffer)
+    {
+        var paint = ColorPaint.For(Context, press.Secondary);
+        return (_, _, under, strength) => paint(under, strength);
+    }
 
     private protected override void Segment(
         IEditTransaction edit, StrokeBuffer buffer, StrokePoint from, StrokePoint to)

@@ -47,22 +47,52 @@ internal sealed class LiveRaster : IDisposable
     }
 
     private readonly Document _document;
-    private readonly IEditTransaction _edit;
-    private readonly Surface _original;
+    private readonly string _name;
+    private IEditTransaction? _edit;
+    private Surface? _original;
     private readonly List<Mask> _masks = [];
     private HashSet<int> _painted = [];
-    private readonly int _columns;
+    private int _columns;
 
+    /// <summary>The edit itself begins with the first drawing.</summary>
     public LiveRaster(Document document, string name)
     {
-        _document = document;
-        _edit = document.BeginEdit(name);
-        _original = _edit.Target.Clone();
-        _columns = (document.Width + Size - 1) / Size;
+        (_document, _name) = (document, name);
+    }
+
+    public bool IsDrawing => _edit is not null;
+
+    /// <summary>
+    /// Allocates the buffers ahead of the first drawing, which is slow on a large canvas. No
+    /// edit begins, so the document can still change until then.
+    /// </summary>
+    public void Prepare()
+    {
+        _original = _document.Layers[_document.ActiveLayerIndex].Surface.Clone();
+        _masks.Add(new Mask(_document.Width, _document.Height));
+    }
+
+    private IEditTransaction Begin()
+    {
+        var edit = _document.BeginEdit(_name);
+        var target = edit.Target;
+        _columns = (target.Width + Size - 1) / Size;
+        // Buffers made ahead of time are no use if the image has been resized since.
+        if (_original is not null && (_original.Width != target.Width || _original.Height != target.Height))
+        {
+            _original = null;
+            foreach (var mask in _masks) mask.Dispose();
+            _masks.Clear();
+        }
+        if (_original is null) _original = target.Clone();
+        else
+            for (int y = 0; y < target.Height; y++) target.Row(y).CopyTo(_original.Row(y));
+        return edit;
     }
 
     public void Draw(params ReadOnlySpan<RasterLayer> layers)
     {
+        _edit ??= Begin();
         while (_masks.Count < layers.Length) _masks.Add(new Mask(_document.Width, _document.Height));
 
         var painted = new HashSet<int>();
@@ -92,22 +122,22 @@ internal sealed class LiveRaster : IDisposable
     /// <summary>Adds a history step, unless no pixel ended up different.</summary>
     public void Commit()
     {
-        if (_painted.Any(Differs)) _edit.Commit();
+        if (_painted.Any(Differs)) _edit!.Commit();
     }
 
     private bool Differs(int tile)
     {
         var area = AreaOf(tile);
         for (int y = area.Y; y < area.Y + area.Height; y++)
-            if (!_edit.Target.Row(y).Slice(area.X, area.Width)
-                    .SequenceEqual(_original.Row(y).Slice(area.X, area.Width)))
+            if (!_edit!.Target.Row(y).Slice(area.X, area.Width)
+                    .SequenceEqual(_original!.Row(y).Slice(area.X, area.Width)))
                 return true;
         return false;
     }
 
     public void Dispose()
     {
-        _edit.Dispose();
+        _edit?.Dispose();
         foreach (var mask in _masks) mask.Dispose();
     }
 
@@ -157,21 +187,21 @@ internal sealed class LiveRaster : IDisposable
                 run = run.Union(area);
                 continue;
             }
-            if (!run.IsEmpty) _edit.Touch(run);
+            if (!run.IsEmpty) _edit!.Touch(run);
             run = area;
         }
-        if (!run.IsEmpty) _edit.Touch(run);
+        if (!run.IsEmpty) _edit!.Touch(run);
     }
 
     private void Compose(int tile, RasterLayer[] layers, Selection selection)
     {
         var area = AreaOf(tile);
-        var target = _edit.Target;
+        var target = _edit!.Target;
         bool whole = selection.IsEmpty;
         for (int y = area.Y; y < area.Y + area.Height; y++)
         {
             var row = target.Row(y).Slice(area.X, area.Width);
-            _original.Row(y).Slice(area.X, area.Width).CopyTo(row);
+            _original!.Row(y).Slice(area.X, area.Width).CopyTo(row);
             for (int i = 0; i < layers.Length; i++)
             {
                 if (!_masks[i].Tiles.Contains(tile)) continue;
