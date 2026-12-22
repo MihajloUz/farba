@@ -20,8 +20,8 @@ internal static class ToolOptions
             yield return Labeled("Hardness %", Number(c.Hardness * 100, 0, 100, 5, v => c.Hardness = v / 100));
             yield return Labeled("Spacing %", Number(c.Spacing * 100, 1, 500, 5, v => c.Spacing = v / 100));
             yield return Labeled("Tip", Choice(Enum.GetValues<BrushTip>(), c.BrushTip, v => c.BrushTip = v));
-            yield return NotYet(Check("Smooth path", c.SmoothPath, v => c.SmoothPath = v));
-            yield return NotYet(Check("Pen pressure", c.PressureChangesSize, v => c.PressureChangesSize = v));
+            yield return Check("Smooth path", c.SmoothPath, v => c.SmoothPath = v);
+            yield return Check("Pen pressure", c.PressureChangesSize, v => c.PressureChangesSize = v);
         }
         if (selecting)
         {
@@ -67,13 +67,6 @@ internal static class ToolOptions
                 if (v is BlendMode mode) c.BlendMode = mode;
             }));
         }
-    }
-
-    /// <summary>For settings the merged tools do not read yet.</summary>
-    private static Control NotYet(Control control)
-    {
-        control.IsEnabled = false;
-        return control;
     }
 
     private static Control Labeled(string label, Control field) => new StackPanel
