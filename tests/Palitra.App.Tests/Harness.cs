@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Palitra.App;
 using Palitra.Core;
+using Palitra.IO;
 using Xunit;
 
 namespace Palitra.App.Tests;
@@ -57,12 +58,19 @@ internal sealed class FakeBackend : IBackend
     public Exception? SaveError { get; set; }
     public ITool? Tool { get; set; }
 
-    public Document Load(string path) => LoadError is null ? new Document(4, 4) : throw LoadError;
+    public List<SaveOptions> Options { get; } = [];
+    /// <summary>Set to hold a save open until the test completes it.</summary>
+    public TaskCompletionSource? Gate { get; set; }
 
-    public void Save(Document d, string path)
+    public Task<Document> Load(string path) =>
+        LoadError is null ? Task.FromResult(new Document(4, 4)) : Task.FromException<Document>(LoadError);
+
+    public async Task Save(Document d, string path, SaveOptions options)
     {
         if (SaveError is not null) throw SaveError;
+        if (Gate is not null) await Gate.Task;
         Saved.Add(path);
+        Options.Add(options);
         d.MarkSaved();
     }
 
@@ -79,7 +87,23 @@ internal sealed class FakeDialogs : IDialogs
 
     public Task<CloseChoice> AskUnsaved(string name) { Prompts++; return Task.FromResult(Choice); }
     public Task<string?> PickOpen() => Task.FromResult(OpenPath);
-    public Task<string?> PickSave(string suggestedName) => Task.FromResult(SavePath);
+    /// <summary>Answers for successive pickers; the last one repeats.</summary>
+    public Queue<string?> SavePaths { get; } = new();
+    public List<string> Suggested { get; } = [];
+    public Task<string?> PickSave(string suggestedName)
+    {
+        Suggested.Add(suggestedName);
+        return Task.FromResult(SavePaths.Count > 0 ? SavePaths.Dequeue() : SavePath);
+    }
+    public FlatChoice Flat { get; set; } = FlatChoice.Flatten;
+    public int FlatPrompts { get; private set; }
+    public List<string> QualityPrompts { get; } = [];
+    public Task<FlatChoice> AskFlatten(string fileName) { FlatPrompts++; return Task.FromResult(Flat); }
+    public Task<SaveOptions?> AskSaveOptions(string extension, SaveOptions current)
+    {
+        QualityPrompts.Add(extension);
+        return Task.FromResult<SaveOptions?>(current with { Quality = 80 });
+    }
     public Task<(int Width, int Height)?> AskSize(string title, int width, int height) =>
         Task.FromResult<(int, int)?>(null);
     public Task<(int Width, int Height, Resampling Mode)?> AskResize(int width, int height) =>

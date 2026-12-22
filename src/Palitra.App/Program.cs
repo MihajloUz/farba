@@ -23,7 +23,7 @@ public sealed class App : Application
 
             MainWindow window = null!;
             window = new MainWindow(
-                new PendingBackend(),
+                new Engine(),
                 new Dialogs(() => window),
                 new SystemClipboard(() => window.Clipboard));
             desktop.MainWindow = window;

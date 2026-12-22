@@ -1,26 +1,38 @@
 using Avalonia.Input.Platform;
 using Palitra.Core;
+using Palitra.IO;
+using Palitra.Tools.Drawing;
+using Palitra.Tools.Selecting;
 
 namespace Palitra.App;
 
-/// <summary>The parts of IO and Tools that the app cannot call directly yet.</summary>
+/// <summary>File and tool access, behind an interface so tests can make them fail.</summary>
 public interface IBackend
 {
-    Document Load(string path);
+    Task<Document> Load(string path);
     /// <summary>Writes the file and marks the document clean.</summary>
-    void Save(Document document, string path);
+    Task Save(Document document, string path, SaveOptions options);
     ITool? CreateTool(string id, ToolContext context);
 }
 
-/// <summary>Stand-in until the IO and Tools branches are merged.</summary>
-public sealed class PendingBackend : IBackend
+public sealed class Engine : IBackend
 {
-    private static NotSupportedException Missing(string what) =>
-        new($"{what} is not available in this build yet.");
+    public Task<Document> Load(string path) => Task.Run(() => ImageFile.Load(path));
 
-    public Document Load(string path) => throw Missing("Opening files");
-    public void Save(Document document, string path) => throw Missing("Saving");
-    public ITool? CreateTool(string id, ToolContext context) => null;
+    public Task Save(Document document, string path, SaveOptions options) =>
+        Task.Run(() => ImageFile.Save(document, path, options));
+
+    // Ids missing here belong to tools that are not merged yet.
+    public ITool? CreateTool(string id, ToolContext context) => id switch
+    {
+        "pencil" => new PencilTool(context),
+        "brush" => new BrushTool(context),
+        "eraser" => new EraserTool(context),
+        "fill" => new FillTool(context),
+        "color-picker" => new ColorPickerTool(context),
+        "select-rectangle" => new RectangleSelectTool(context),
+        _ => null,
+    };
 }
 
 public interface IImageClipboard

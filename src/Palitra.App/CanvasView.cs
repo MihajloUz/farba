@@ -304,12 +304,20 @@ public sealed class CanvasView : Control
         var keys = e.KeyModifiers;
         return new ToolInput(image.X, image.Y, secondary,
             keys.HasFlag(KeyModifiers.Control), keys.HasFlag(KeyModifiers.Shift), keys.HasFlag(KeyModifiers.Alt),
-            point.Properties.Pressure, clicks);
+            point.Properties.Pressure, clicks,
+            point.Properties is { IsLeftButtonPressed: true, IsRightButtonPressed: true });
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        // A second button during a drag is reported to the tool as a move.
+        if (_tab is not null && Stroking && _zoomStart is null)
+        {
+            Tool?.PointerMove(Input(e, _stroke == MouseButton.Right));
+            InvalidateVisual();
+            e.Handled = true;
+        }
         if (_tab is null || Stroking || _panning) return;
         Focus();
         var point = e.GetCurrentPoint(this);
@@ -353,13 +361,19 @@ public sealed class CanvasView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        var button = e.InitialPressMouseButton;
+        var button = e.GetCurrentPoint(this).Properties.PointerUpdateKind.GetMouseButton();
         if (_panning)
         {
             _panning = false;
             return;
         }
-        if (_tab is null || button != _stroke) return;
+        if (_tab is null || !Stroking) return;
+        if (button != _stroke)
+        {
+            if (_zoomStart is null) Tool?.PointerMove(Input(e, _stroke == MouseButton.Right));
+            InvalidateVisual();
+            return;
+        }
         _stroke = MouseButton.None;
 
         if (_zoomStart is { } start)

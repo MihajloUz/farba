@@ -8,7 +8,7 @@ namespace Palitra.App;
 /// <summary>The second tool bar row. It lists only the settings the active tool reads.</summary>
 internal static class ToolOptions
 {
-    public static IEnumerable<Control> For(string tool, ToolContext c)
+    public static IEnumerable<Control> For(string tool, ToolContext c, Action rebuild)
     {
         bool painting = tool is "brush" or "eraser";
         bool selecting = tool is "select-rectangle" or "select-ellipse" or "select-lasso" or "magic-wand";
@@ -27,6 +27,19 @@ internal static class ToolOptions
         {
             yield return Labeled("Mode", Choice(Enum.GetValues<CombineMode>(), c.CombineMode, v => c.CombineMode = v));
             yield return Check("Smooth edges", c.SelectionAntialias, v => c.SelectionAntialias = v);
+        }
+        if (tool == "select-rectangle")
+        {
+            yield return Labeled("Shape", Choice(Enum.GetValues<RectangleSizing>(), c.RectangleSizing, v =>
+            {
+                c.RectangleSizing = v;
+                rebuild();
+            }));
+            if (c.RectangleSizing != RectangleSizing.Free)
+            {
+                yield return Labeled("W", Number(c.RectangleWidth, 0.01, 65535, 1, v => c.RectangleWidth = v));
+                yield return Labeled("H", Number(c.RectangleHeight, 0.01, 65535, 1, v => c.RectangleHeight = v));
+            }
         }
         if (matching)
         {

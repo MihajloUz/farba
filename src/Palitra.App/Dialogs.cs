@@ -4,10 +4,12 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Palitra.Core;
+using Palitra.IO;
 
 namespace Palitra.App;
 
 public enum CloseChoice { Save, Discard, Cancel }
+public enum FlatChoice { Flatten, KeepLayers, Cancel }
 public enum CanvasFill { Transparent, Primary, Secondary, White, Black }
 
 public interface IDialogs
@@ -15,6 +17,8 @@ public interface IDialogs
     Task<CloseChoice> AskUnsaved(string name);
     Task<string?> PickOpen();
     Task<string?> PickSave(string suggestedName);
+    Task<FlatChoice> AskFlatten(string fileName);
+    Task<SaveOptions?> AskSaveOptions(string extension, SaveOptions current);
     Task<(int Width, int Height)?> AskSize(string title, int width, int height);
     Task<(int Width, int Height, Resampling Mode)?> AskResize(int width, int height);
     Task<(int Width, int Height, Anchor Anchor, CanvasFill Fill)?> AskCanvas(int width, int height);
@@ -47,7 +51,7 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
         {
             Title = "Save as",
             SuggestedFileName = suggestedName,
-            DefaultExtension = "png",
+            DefaultExtension = System.IO.Path.GetExtension(suggestedName).TrimStart('.'),
             FileTypeChoices = SaveTypes,
         });
         return file?.TryGetLocalPath();
@@ -92,6 +96,29 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
             ("Cancel", () => CloseChoice.Cancel)) ?? CloseChoice.Cancel;
 
     public Task ShowError(string message) => Ask<bool>("Something went wrong", Text(message), ("Close", () => true));
+
+    public async Task<FlatChoice> AskFlatten(string fileName) =>
+        await Ask<FlatChoice?>("Layers will be merged",
+            Text($"{fileName} can hold only one layer. Save a merged copy there, or keep the layers in a .palitra file?"),
+            ("Keep layers", () => FlatChoice.KeepLayers),
+            ("Save merged", () => FlatChoice.Flatten),
+            ("Cancel", () => FlatChoice.Cancel)) ?? FlatChoice.Cancel;
+
+    public async Task<SaveOptions?> AskSaveOptions(string extension, SaveOptions current)
+    {
+        var quality = Number(current.Quality, 100);
+        var lossless = new CheckBox { IsChecked = current.Lossless };
+        (string, Control)[] rows = extension == ".webp"
+            ? [("Quality", quality), ("Lossless", lossless)]
+            : [("Quality", quality)];
+        return await Ask<SaveOptions>("Save options", Form(rows),
+            ("Save", () => new SaveOptions
+            {
+                Quality = (int)(quality.Value ?? current.Quality),
+                Lossless = lossless.IsChecked == true,
+            }),
+            ("Cancel", () => null));
+    }
 
     private static NumericUpDown Number(int value, int max) => new()
     {

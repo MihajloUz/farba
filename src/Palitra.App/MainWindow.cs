@@ -25,8 +25,16 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _hint = Status();
     private readonly TextBlock _size = Status();
     private readonly TextBlock _position = Status();
-    private readonly TextBox _zoomBox = new() { Width = 70, FontSize = 12, MinHeight = 24, Padding = new Thickness(4, 2) };
-    private readonly Slider _zoomSlider = new() { Width = 140, Minimum = 0, Maximum = 1, Focusable = false };
+    private readonly TextBox _zoomBox = new()
+    {
+        Width = 70, FontSize = 12, MinHeight = 26, Padding = new Thickness(6, 4),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly Slider _zoomSlider = new()
+    {
+        Width = 140, Minimum = 0, Maximum = 1, Focusable = false,
+        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -8, 0, -8),
+    };
     private ImageTab? _active;
     private bool _syncing;
     private bool _refreshQueued;
@@ -247,7 +255,7 @@ public sealed partial class MainWindow : Window
         _hint.TextTrimming = TextTrimming.CharacterEllipsis;
         return new Border
         {
-            Height = 34, Padding = new Thickness(10, 0), BorderThickness = new Thickness(0, 1, 0, 0),
+            Height = 38, Padding = new Thickness(10, 0), BorderThickness = new Thickness(0, 1, 0, 0),
             Child = new DockPanel { Children = { right, _hint } },
         }.Paint(Border.BorderBrushProperty, "Line");
     }
@@ -260,7 +268,12 @@ public sealed partial class MainWindow : Window
 
     // Commands and input
 
-    public void Run(string id) => Guard(() =>
+    public void Run(string id)
+    {
+        if (!_busy) Guard(() => Execute(id));
+    }
+
+    private Task Execute(string id)
     {
         var command = _commands[id];
         CommandRan?.Invoke(id);
@@ -269,7 +282,7 @@ public sealed partial class MainWindow : Window
         if (Canvas.Stroking && id is not ("edit.undo" or "edit.redo")) Canvas.CancelEdit();
         else if (command.Finishes) Canvas.FinishEdit();
         return command.Run();
-    });
+    }
 
     /// <summary>Runs an action, reports what went wrong and brings the panels up to date.</summary>
     private async void Guard(Func<Task> action)
@@ -287,7 +300,7 @@ public sealed partial class MainWindow : Window
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Handled) return;
+        if (e.Handled || _busy) return;
         var modifiers = e.KeyModifiers;
         var typing = FocusManager?.GetFocusedElement() is TextBox;
         if (typing && (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == 0 && e.Key is < Key.F1 or > Key.F12)
@@ -338,7 +351,7 @@ public sealed partial class MainWindow : Window
     private void OnDrop(object? sender, DragEventArgs e)
     {
         var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
-        if (paths is null) return;
+        if (paths is null || _busy) return;
         Guard(async () =>
         {
             Canvas.FinishEdit();
@@ -349,6 +362,7 @@ public sealed partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
+        if (_busy) e.Cancel = true;
         if (e.Cancel || _closeConfirmed) return;
         Canvas.FinishEdit();
         if (!_tabs.Any(t => t.Document.IsDirty)) return;
@@ -444,7 +458,7 @@ public sealed partial class MainWindow : Window
         _toolList.SelectedIndex = Array.FindIndex(ToolCatalog.All, t => t.Id == ToolId);
         _syncing = false;
         _options.Children.Clear();
-        _options.Children.AddRange(ToolOptions.For(ToolId, Context));
+        _options.Children.AddRange(ToolOptions.For(ToolId, Context, () => Dispatcher.UIThread.Post(RefreshOptions)));
     }
 
     private void RefreshZoom()

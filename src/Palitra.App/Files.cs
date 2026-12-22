@@ -1,6 +1,8 @@
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Palitra.Core;
+using Palitra.IO;
 
 namespace Palitra.App;
 
@@ -9,6 +11,7 @@ public sealed partial class MainWindow
     private int _untitled;
     private bool _closeConfirmed;
     private bool _asking;
+    private bool _busy;
 
     private Document Blank(int width, int height)
     {
@@ -45,7 +48,7 @@ public sealed partial class MainWindow
         Document document;
         try
         {
-            document = _backend.Load(path);
+            document = await Blocking(() => _backend.Load(path));
         }
         catch (Exception e)
         {
@@ -56,13 +59,40 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Returns false if the image was not written.</summary>
+    /// <param name="path">Null asks for one.</param>
     private async Task<bool> TrySave(ImageTab tab, string? path)
     {
-        path ??= await _dialogs.PickSave(SuggestedName(tab));
-        if (path is null) return false;
+        var suggested = SuggestedName(tab);
+        while (true)
+        {
+            path ??= await _dialogs.PickSave(suggested);
+            if (path is null) return false;
+
+            var extension = System.IO.Path.GetExtension(path).ToLowerInvariant();
+            if (tab.Document.Layers.Count == 1 || extension == ".palitra") break;
+            var choice = await _dialogs.AskFlatten(System.IO.Path.GetFileName(path));
+            if (choice == FlatChoice.Cancel) return false;
+            if (choice == FlatChoice.Flatten) break;
+            suggested = System.IO.Path.GetFileNameWithoutExtension(path) + ".palitra";
+            path = null;
+        }
+
+        var options = path == tab.Path ? tab.SaveOptions : null;
+        var kind = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        if (options is null && kind is ".jpg" or ".jpeg" or ".webp")
+        {
+            options = await _dialogs.AskSaveOptions(kind, new SaveOptions());
+            if (options is null) return false;
+        }
+        options ??= new SaveOptions();
+
         try
         {
-            _backend.Save(tab.Document, path);
+            await Blocking(async () =>
+            {
+                await _backend.Save(tab.Document, path, options);
+                return true;
+            });
         }
         catch (Exception e)
         {
@@ -70,12 +100,34 @@ public sealed partial class MainWindow
             return false;
         }
         tab.Path = path;
+        tab.SaveOptions = options;
         tab.Name = System.IO.Path.GetFileName(path);
         return true;
     }
 
     private static string SuggestedName(ImageTab tab) =>
         System.IO.Path.GetFileNameWithoutExtension(tab.Name) + (tab.Document.Layers.Count > 1 ? ".palitra" : ".png");
+
+    /// <summary>
+    /// Takes no input while a file is read or written, so the document can't change under
+    /// the writer. The window keeps repainting.
+    /// </summary>
+    private async Task<T> Blocking<T>(Func<Task<T>> work)
+    {
+        _busy = true;
+        Cursor = new Cursor(StandardCursorType.Wait);
+        ((Control)Content!).IsEnabled = false;
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            _busy = false;
+            Cursor = Cursor.Default;
+            ((Control)Content!).IsEnabled = true;
+        }
+    }
 
     private Task Save(ImageTab tab) => TrySave(tab, tab.Path);
 
@@ -178,7 +230,7 @@ public sealed partial class MainWindow
     private async Task ImportLayer()
     {
         if (await _dialogs.PickOpen() is not { } path) return;
-        var source = _backend.Load(path);
+        var source = await Blocking(() => _backend.Load(path));
         var name = System.IO.Path.GetFileNameWithoutExtension(path);
         ActiveDocument.AddLayer(name, source.CopySelection(merged: true), 0, 0);
     }

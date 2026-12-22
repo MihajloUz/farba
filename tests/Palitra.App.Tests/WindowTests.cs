@@ -156,7 +156,7 @@ public class CanvasTests
         public List<string> Events { get; } = [];
         public string Id => "brush";
         public void PointerDown(ToolInput input) => Events.Add($"down {input.Secondary}");
-        public void PointerMove(ToolInput input) => Events.Add("move");
+        public void PointerMove(ToolInput input) => Events.Add(input.BothButtons ? "move both" : "move");
         public void PointerUp(ToolInput input) => Events.Add("up");
         public void Cancel() { Events.Add("cancel"); Live = false; }
         public bool Live { get; set; }
@@ -205,6 +205,17 @@ public class CanvasTests
         rig.Window.Canvas.Invalidate(new RectI(10, 10, 5, 7));
 
         Assert.Equal(new RectI(10, 10, 5, 7), rig.Window.Canvas.Refresh());
+    });
+
+    [Fact]
+    public Task A_second_button_during_a_drag_is_reported_as_a_move() => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        rig.Window.MouseDown(Middle(rig), MouseButton.Left);
+        rig.Window.MouseDown(Middle(rig), MouseButton.Right, RawInputModifiers.LeftMouseButton);
+        rig.Window.MouseUp(Middle(rig), MouseButton.Right, RawInputModifiers.LeftMouseButton);
+        rig.Window.MouseUp(Middle(rig), MouseButton.Left);
+        Assert.Equal(["down False", "move both", "move", "up"], tool.Events);
     });
 
     [Theory]
