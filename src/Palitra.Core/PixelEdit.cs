@@ -1,13 +1,30 @@
 namespace Palitra.Core;
 
-/// <summary>The pixels of one tile before and after an edit.</summary>
-internal sealed class Tile(RectI area, Bgra[] before)
+/// <summary>
+/// One tile's pixels that are not currently on the layer: the old ones while the edit
+/// is applied, the new ones while it is undone.
+/// </summary>
+internal sealed class Tile(RectI area, Bgra[] stored)
 {
     public const int Size = 64;
 
+    private Bgra[] _stored = stored;
+
     public RectI Area { get; } = area;
-    public Bgra[] Before { get; } = before;
-    public Bgra[] After { get; set; } = [];
+
+    /// <summary>Exchanges the stored pixels with those on the surface.</summary>
+    public void Swap(Surface surface)
+    {
+        var current = Read(surface, Area);
+        Write(surface);
+        _stored = current;
+    }
+
+    public void Write(Surface surface)
+    {
+        for (int y = 0; y < Area.Height; y++)
+            _stored.AsSpan(y * Area.Width, Area.Width).CopyTo(surface.Row(Area.Y + y)[Area.X..]);
+    }
 
     public static Bgra[] Read(Surface surface, RectI area)
     {
@@ -15,12 +32,6 @@ internal sealed class Tile(RectI area, Bgra[] before)
         for (int y = 0; y < area.Height; y++)
             surface.Row(area.Y + y).Slice(area.X, area.Width).CopyTo(pixels.AsSpan(y * area.Width));
         return pixels;
-    }
-
-    public void Write(Surface surface, Bgra[] pixels)
-    {
-        for (int y = 0; y < Area.Height; y++)
-            pixels.AsSpan(y * Area.Width, Area.Width).CopyTo(surface.Row(Area.Y + y)[Area.X..]);
     }
 }
 
@@ -72,11 +83,7 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
         }
 
         Tile[] tiles = [.. _tiles.Values];
-        foreach (var tile in tiles)
-        {
-            tile.After = Tile.Read(_target, tile.Area);
-            document.Invalidate(tile.Area);
-        }
+        foreach (var tile in tiles) document.Invalidate(tile.Area);
         document.History.Push(new PixelEntry(name, layer, tiles, _selection, selection));
     }
 
@@ -87,7 +94,7 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
         document.SetMask(_selection);
         foreach (var tile in _tiles.Values)
         {
-            tile.Write(_target, tile.Before);
+            tile.Write(_target);
             document.Invalidate(tile.Area);
         }
         document.History.RaiseChanged();
@@ -110,15 +117,15 @@ internal sealed class PixelEntry(
 {
     public string Name => name;
 
-    public void Undo(Document document) => Apply(document, t => t.Before, selectionBefore);
-    public void Redo(Document document) => Apply(document, t => t.After, selectionAfter);
+    public void Undo(Document document) => Apply(document, selectionBefore);
+    public void Redo(Document document) => Apply(document, selectionAfter);
 
-    private void Apply(Document document, Func<Tile, Bgra[]> pixels, SelectionData selection)
+    private void Apply(Document document, SelectionData selection)
     {
         if (!selectionBefore.SameAs(selectionAfter)) document.SetMask(selection);
         foreach (var tile in tiles)
         {
-            tile.Write(layer.Surface, pixels(tile));
+            tile.Swap(layer.Surface);
             document.Invalidate(tile.Area);
         }
     }
