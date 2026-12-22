@@ -23,6 +23,12 @@ public sealed partial class MainWindow : Window
     private readonly WrapPanel _options = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _toolList = new() { Width = 180, FontSize = 12, Margin = new Thickness(0, 0, 12, 0) };
     private readonly TextBlock _hint = Status();
+
+    /// <summary>Shown while a tool still has an edit that can be adjusted.</summary>
+    public Button FinishButton { get; } = new()
+    {
+        Content = "Finish", FontSize = 12, Focusable = false, IsVisible = false, Margin = new Thickness(0, 0, 12, 0),
+    };
     private readonly TextBlock _size = Status();
     private readonly TextBlock _position = Status();
     private readonly TextBox _zoomBox = new()
@@ -212,10 +218,13 @@ public sealed partial class MainWindow : Window
         {
             if (!_syncing && _toolList.SelectedIndex >= 0) SelectTool(ToolCatalog.All[_toolList.SelectedIndex].Id);
         };
+        ToolTip.SetTip(FinishButton, "Finish the current edit (Enter)");
+        FinishButton.Click += (_, _) => Run("tool.finish");
+        DockPanel.SetDock(FinishButton, Dock.Right);
         return new Border
         {
             MinHeight = 42, Padding = new Thickness(8, 3), BorderThickness = new Thickness(0, 1),
-            Child = new DockPanel { Children = { _toolList, _options } },
+            Child = new DockPanel { Children = { _toolList, FinishButton, _options } },
         }.Paint(Border.BorderBrushProperty, "Line");
     }
 
@@ -468,6 +477,7 @@ public sealed partial class MainWindow : Window
         RefreshZoom();
         foreach (var (id, button) in _toolButtons) button.IsChecked = id == ToolId;
         _hint.Text = ToolCatalog.Get(ToolId).Hint;
+        FinishButton.IsVisible = Canvas.Tool?.HasLiveEdit == true;
         _size.Text = $"{ActiveDocument.Width} × {ActiveDocument.Height}";
         Title = $"{ActiveTab.Name}{(ActiveDocument.IsDirty ? "*" : "")} - {AppInfo.Name}";
         Canvas.InvalidateVisual();

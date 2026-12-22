@@ -31,6 +31,9 @@ public sealed class Engine : IBackend
         "fill" => new FillTool(context),
         "color-picker" => new ColorPickerTool(context),
         "select-rectangle" => new RectangleSelectTool(context),
+        "select-ellipse" => new EllipseSelectTool(context),
+        "select-lasso" => new LassoSelectTool(context),
+        "magic-wand" => new MagicWandTool(context),
         _ => null,
     };
 }

@@ -71,15 +71,42 @@ public class AvailabilityTests
     {
         var window = new MainWindow(new Engine(), new FakeDialogs(), new FakeClipboard());
         window.Show();
-        Assert.False(window.IsToolAvailable("magic-wand"));
+        Assert.False(window.IsToolAvailable("move-pixels"));
         Assert.True(window.IsToolAvailable("zoom"));
 
-        window.SelectTool("magic-wand");
+        window.SelectTool("move-pixels");
+        window.KeyPress(Key.M, RawInputModifiers.None, PhysicalKey.None, null);
         Assert.Equal("brush", window.ToolId);
+    });
 
-        // S walks only the tools that exist.
-        window.KeyPress(Key.S, RawInputModifiers.None, PhysicalKey.None, null);
-        window.KeyPress(Key.S, RawInputModifiers.None, PhysicalKey.None, null);
-        Assert.Equal("select-rectangle", window.ToolId);
+    [Theory]
+    [InlineData("select-ellipse")]
+    [InlineData("select-lasso")]
+    [InlineData("magic-wand")]
+    public Task Merged_selection_tools_can_be_picked(string id) => Ui.Run(() =>
+        Assert.Equal(id, new Engine().CreateTool(id, new ToolContext(new Document(2, 2)))?.Id));
+}
+
+public class WandTests
+{
+    [Fact]
+    public Task The_wand_stays_live_until_the_finish_button() => Ui.Run(() =>
+    {
+        var window = new MainWindow(new Engine(), new FakeDialogs(), new FakeClipboard()) { Width = 1200, Height = 800 };
+        window.Show();
+        window.SelectTool("magic-wand");
+        Assert.False(window.FinishButton.IsVisible);
+
+        var middle = window.Canvas.TranslatePoint(window.Canvas.Tab!.View.ToView(new Point(400, 300)), window)!.Value;
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotEmpty(window.Canvas.SelectionEdges);
+        Assert.True(window.FinishButton.IsVisible);
+
+        window.FinishButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.FinishButton.IsVisible);
+        Assert.False(window.Canvas.Tool!.HasLiveEdit);
     });
 }
