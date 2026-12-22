@@ -1,0 +1,106 @@
+namespace Palitra.Core;
+
+/// <summary>The pixels of one tile before and after an edit.</summary>
+internal sealed class Tile(RectI area, Bgra[] before)
+{
+    public const int Size = 64;
+
+    public RectI Area { get; } = area;
+    public Bgra[] Before { get; } = before;
+    public Bgra[] After { get; set; } = [];
+
+    public static Bgra[] Read(Surface surface, RectI area)
+    {
+        var pixels = new Bgra[area.Width * area.Height];
+        for (int y = 0; y < area.Height; y++)
+            surface.Row(area.Y + y).Slice(area.X, area.Width).CopyTo(pixels.AsSpan(y * area.Width));
+        return pixels;
+    }
+
+    public void Write(Surface surface, Bgra[] pixels)
+    {
+        for (int y = 0; y < Area.Height; y++)
+            pixels.AsSpan(y * Area.Width, Area.Width).CopyTo(surface.Row(Area.Y + y)[Area.X..]);
+    }
+}
+
+internal sealed class EditTransaction(Document document, Layer layer, string name) : IEditTransaction
+{
+    private readonly Dictionary<(int, int), Tile> _tiles = [];
+    private readonly SelectionMask _selection = document.Selection.Mask;
+    private bool _ended;
+
+    public Surface Target { get; } = layer.Surface;
+
+    public void Touch(RectI area)
+    {
+        if (_ended) return;
+        area = area.Intersect(document.CanvasBounds);
+        if (area.IsEmpty) return;
+
+        for (int ty = area.Y / Tile.Size; ty <= (area.Y + area.Height - 1) / Tile.Size; ty++)
+            for (int tx = area.X / Tile.Size; tx <= (area.X + area.Width - 1) / Tile.Size; tx++)
+            {
+                if (_tiles.ContainsKey((tx, ty))) continue;
+                var tileArea = new RectI(tx * Tile.Size, ty * Tile.Size, Tile.Size, Tile.Size)
+                    .Intersect(document.CanvasBounds);
+                _tiles.Add((tx, ty), new Tile(tileArea, Tile.Read(Target, tileArea)));
+            }
+
+        document.Invalidate(area);
+    }
+
+    public void Commit()
+    {
+        if (_ended) return;
+        End();
+        var selection = document.Selection.Mask;
+        bool selectionChanged = !selection.SameAs(_selection);
+        if (_tiles.Count == 0 && !selectionChanged) return;
+
+        Tile[] tiles = [.. _tiles.Values];
+        foreach (var tile in tiles)
+        {
+            tile.After = Tile.Read(Target, tile.Area);
+            document.Invalidate(tile.Area);
+        }
+        document.History.Push(new PixelEntry(name, layer, tiles, _selection, selection));
+    }
+
+    public void Dispose()
+    {
+        if (_ended) return;
+        End();
+        document.SetMask(_selection);
+        foreach (var tile in _tiles.Values)
+        {
+            tile.Write(Target, tile.Before);
+            document.Invalidate(tile.Area);
+        }
+    }
+
+    private void End()
+    {
+        _ended = true;
+        document.EditEnded(this);
+    }
+}
+
+internal sealed class PixelEntry(
+    string name, Layer layer, Tile[] tiles, SelectionMask selectionBefore, SelectionMask selectionAfter) : IHistoryEntry
+{
+    public string Name => name;
+
+    public void Undo(Document document) => Apply(document, t => t.Before, selectionBefore);
+    public void Redo(Document document) => Apply(document, t => t.After, selectionAfter);
+
+    private void Apply(Document document, Func<Tile, Bgra[]> pixels, SelectionMask selection)
+    {
+        if (!selectionBefore.SameAs(selectionAfter)) document.SetMask(selection);
+        foreach (var tile in tiles)
+        {
+            tile.Write(layer.Surface, pixels(tile));
+            document.Invalidate(tile.Area);
+        }
+    }
+}
