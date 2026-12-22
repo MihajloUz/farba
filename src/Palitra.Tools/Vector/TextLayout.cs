@@ -11,8 +11,12 @@ namespace Palitra.Tools.Vector;
 /// </summary>
 internal sealed class TextLayout : IDisposable
 {
+    /// <summary>An accent with no combined letter, placed by hand from the letter's origin.</summary>
+    public readonly record struct Mark(string Text, float X, float Y);
+
     /// <summary>One visible character, with the text to draw for it.</summary>
-    public readonly record struct Cluster(int Start, string Text, SKFont Font, float X, float Width);
+    public readonly record struct Cluster(
+        int Start, string Text, SKFont Font, float X, float Width, IReadOnlyList<Mark> Marks);
 
     public sealed class Line
     {
@@ -68,7 +72,7 @@ internal sealed class TextLayout : IDisposable
         int start = 0;
         foreach (var content in text.Split('\n'))
         {
-            var parts = new List<(int, string, SKFont, float)>();
+            var parts = new List<(int, string, SKFont, float, IReadOnlyList<Mark>)>();
             float width = 0;
             var elements = StringInfo.GetTextElementEnumerator(content);
             while (elements.MoveNext())
@@ -76,8 +80,9 @@ internal sealed class TextLayout : IDisposable
                 string element = elements.GetTextElement();
                 var font = FontWith(element);
                 string drawn = Drawable(element, font);
-                float advance = font.MeasureText(drawn);
-                parts.Add((start + elements.ElementIndex, drawn, font, advance));
+                var (letters, marks) = Accented(drawn, font);
+                float advance = font.MeasureText(letters);
+                parts.Add((start + elements.ElementIndex, letters, font, advance, marks));
                 width += advance;
             }
 
@@ -89,9 +94,9 @@ internal sealed class TextLayout : IDisposable
             };
             var line = new Line { Start = start, End = start + content.Length, Left = left, Top = top, Width = width };
             float x = left;
-            foreach (var (at, element, font, advance) in parts)
+            foreach (var (at, element, font, advance, marks) in parts)
             {
-                line.Clusters.Add(new Cluster(at, element, font, x, advance));
+                line.Clusters.Add(new Cluster(at, element, font, x, advance, marks));
                 x += advance;
             }
             Lines.Add(line);
@@ -139,6 +144,45 @@ internal sealed class TextLayout : IDisposable
             if (!selector || font.ContainsGlyph(rune.Value)) kept.Append(rune.ToString());
         }
         return kept.ToString();
+    }
+
+    /// <summary>
+    /// Splits the accents off a letter and places each over or under its middle. Drawn as
+    /// plain text they keep the position meant for a narrower, lower letter.
+    /// </summary>
+    private static (string Letters, IReadOnlyList<Mark> Marks) Accented(string drawn, SKFont font)
+    {
+        // Only the accents of Latin, Greek and Cyrillic; other scripts place marks their own way.
+        static bool IsAccent(char c) => c is >= '\u0300' and <= '\u036F';
+
+        int first = 1;
+        while (first < drawn.Length && !IsAccent(drawn[first])) first++;
+        if (first >= drawn.Length || !drawn.AsSpan(first).ToArray().All(IsAccent)) return (drawn, []);
+
+        string letters = drawn[..first];
+        font.MeasureText(letters, out var body);
+        float gap = Math.Max(1, font.Size / 24);
+        float top = body.Top, bottom = body.Bottom;
+        var marks = new List<Mark>();
+        foreach (char accent in drawn.AsSpan(first))
+        {
+            string text = accent.ToString();
+            font.MeasureText(text, out var shape);
+            float x = body.MidX - shape.MidX, y = 0;
+            // Above the baseline by more than it reaches below: an accent over the letter.
+            if (shape.MidY < -font.Size / 4)
+            {
+                y = Math.Min(0, top - gap - shape.Bottom);
+                top = shape.Top + y;
+            }
+            else if (shape.MidY > 0)
+            {
+                y = Math.Max(0, bottom + gap - shape.Top);
+                bottom = shape.Bottom + y;
+            }
+            marks.Add(new Mark(text, x, y));
+        }
+        return (letters, marks);
     }
 
     private SKFont FontFor(SKTypeface typeface)

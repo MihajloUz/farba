@@ -382,4 +382,34 @@ public class TextToolTests
 
         Assert.Equal(Render("\U0001F44D"), Render("\U0001F44D\U0001F3FD"));
     }
+
+    // Stress marks, common in Ukrainian dictionaries, have no combined letter.
+    [Theory]
+    [InlineData("\u0430")] // small а
+    [InlineData("\u043E")] // small о
+    [InlineData("\u0410")] // capital А
+    [InlineData("\u0423")] // capital У
+    public void A_stress_mark_sits_above_the_middle_of_its_letter(string letter)
+    {
+        _canvas.Context.FontSize = 60;
+        List<(int X, int Y)> Ink(string s)
+        {
+            Click(100, 70);
+            _tool.TypeText(s);
+            var found = new List<(int, int)>();
+            for (int y = 0; y < 120; y++)
+                for (int x = 0; x < 300; x++)
+                    if (_canvas.Surface[x, y].A > 96) found.Add((x, y));
+            _tool.Cancel();
+            return found;
+        }
+
+        var bare = Ink(letter);
+        var mark = Ink(letter + "\u0301").Except(bare).ToList();
+
+        Assert.NotEmpty(mark);
+        double middle = (bare.Min(p => p.X) + bare.Max(p => p.X)) / 2.0;
+        Assert.InRange((mark.Min(p => p.X) + mark.Max(p => p.X)) / 2.0, middle - 5, middle + 5);
+        Assert.True(mark.Max(p => p.Y) < bare.Min(p => p.Y), "the mark runs into the letter");
+    }
 }
