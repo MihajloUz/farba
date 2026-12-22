@@ -2,6 +2,7 @@ using Avalonia.Input.Platform;
 using Palitra.Core;
 using Palitra.IO;
 using Palitra.Tools.Drawing;
+using Palitra.Tools.Moving;
 using Palitra.Tools.Selecting;
 
 namespace Palitra.App;
@@ -22,7 +23,6 @@ public sealed class Engine : IBackend
     public Task<SaveResult> Save(Document document, string path, SaveOptions options) =>
         Task.Run(() => ImageFile.Save(document, path, options));
 
-    // Ids missing here belong to tools that are not merged yet.
     public ITool? CreateTool(string id, ToolContext context) => id switch
     {
         "pencil" => new PencilTool(context),
@@ -34,6 +34,8 @@ public sealed class Engine : IBackend
         "select-ellipse" => new EllipseSelectTool(context),
         "select-lasso" => new LassoSelectTool(context),
         "magic-wand" => new MagicWandTool(context),
+        "move-pixels" => new MovePixelsTool(context),
+        "move-selection" => new MoveSelectionTool(context),
         _ => null,
     };
 }

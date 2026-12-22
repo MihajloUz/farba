@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     };
     private readonly TextBlock _size = Status();
     private readonly TextBlock _position = Status();
+    private readonly TextBlock _angle = Status();
     private readonly TextBox _zoomBox = new()
     {
         Width = 70, FontSize = 12, MinHeight = 26, Padding = new Thickness(6, 4),
@@ -68,6 +69,7 @@ public sealed partial class MainWindow : Window
         Context.SettingsChanged += Canvas.InvalidateVisual;
         Canvas.StrokeEnded += AfterStroke;
         Canvas.ToolUsed += UpdateRedo;
+        Canvas.ToolUsed += ShowAngle;
         Canvas.ToolFailed += e => Guard(() => _dialogs.ShowError($"The tool stopped with an error. {e.Message}"));
         Context.SettingsChanged += RefreshSoon;
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Bubble);
@@ -106,6 +108,7 @@ public sealed partial class MainWindow : Window
     {
         foreach (var control in _redoControls) control.IsEnabled = !Canvas.EditOpen;
     }
+    public string AngleText => _angle.Text ?? "";
     public IEnumerable<string> CommandIds => _commands.Keys;
     public IReadOnlyList<ImageTab> Tabs => _tabs;
     public IReadOnlyList<Control> TabCards => _tabStrip.Children;
@@ -249,7 +252,7 @@ public sealed partial class MainWindow : Window
         DockPanel.SetDock(FinishButton, Dock.Right);
         return new Border
         {
-            MinHeight = 42, Padding = new Thickness(8, 3), BorderThickness = new Thickness(0, 1),
+            Height = 76, ClipToBounds = true, Padding = new Thickness(8, 3), BorderThickness = new Thickness(0, 1),
             Child = new DockPanel { Children = { _toolList, FinishButton, _options } },
         }.Paint(Border.BorderBrushProperty, "Line");
     }
@@ -283,7 +286,7 @@ public sealed partial class MainWindow : Window
         var right = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 16,
-            Children = { _size, _position, _zoomBox, fit, _zoomSlider },
+            Children = { _angle, _size, _position, _zoomBox, fit, _zoomSlider },
         };
         _size.MinWidth = 90;
         _position.MinWidth = 80;
@@ -485,7 +488,9 @@ public sealed partial class MainWindow : Window
             Canvas.Scroll(-dx * 40, -dy * 40);
             return true;
         }
-        return Canvas.Tool?.Nudge(dx, dy) == true;
+        if (Canvas.Tool?.Nudge(dx, dy) != true) return false;
+        RefreshAll();
+        return true;
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
@@ -535,6 +540,9 @@ public sealed partial class MainWindow : Window
             _toolInstances[id] = tool = _backend.CreateTool(id, Context);
         return tool;
     }
+
+    private void ShowAngle() =>
+        _angle.Text = Canvas.Tool?.Angle is { } angle ? $"Angle {angle:0.#}°" : "";
 
     private void AfterStroke()
     {
@@ -593,6 +601,7 @@ public sealed partial class MainWindow : Window
         foreach (var (id, button) in _toolButtons) button.IsChecked = id == ToolId;
         _hint.Text = ToolCatalog.Get(ToolId).Hint;
         FinishButton.IsVisible = Canvas.Tool?.HasLiveEdit == true;
+        ShowAngle();
         _size.Text = $"{ActiveDocument.Width} × {ActiveDocument.Height}";
         Title = $"{ActiveTab.Name}{(ActiveTab.IsDirty ? "*" : "")} - {AppInfo.Name}";
         Canvas.InvalidateVisual();

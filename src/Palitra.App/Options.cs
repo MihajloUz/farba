@@ -28,6 +28,8 @@ internal static class ToolOptions
             yield return Labeled("Mode", Choice(Enum.GetValues<CombineMode>(), c.CombineMode, v => c.CombineMode = v));
             yield return Check("Smooth edges", c.SelectionAntialias, v => c.SelectionAntialias = v);
         }
+        if (tool == "move-pixels")
+            yield return Labeled("Resampling", Choice(Enum.GetValues<Resampling>(), c.MoveResampling, v => c.MoveResampling = v));
         if (tool == "select-rectangle")
         {
             yield return Labeled("Shape", Choice(Enum.GetValues<RectangleSizing>(), c.RectangleSizing, v =>

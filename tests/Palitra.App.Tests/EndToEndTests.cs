@@ -67,22 +67,19 @@ public class EndToEndTests
 public class AvailabilityTests
 {
     [Fact]
-    public Task Tools_that_are_not_built_yet_cannot_be_picked() => Ui.Run(() =>
+    public Task Every_tool_in_the_list_can_be_picked() => Ui.Run(() =>
     {
         var window = new MainWindow(new Engine(), new FakeDialogs(), new FakeClipboard());
         window.Show();
-        Assert.False(window.IsToolAvailable("move-pixels"));
-        Assert.True(window.IsToolAvailable("zoom"));
-
-        window.SelectTool("move-pixels");
-        window.KeyPress(Key.M, RawInputModifiers.None, PhysicalKey.None, null);
-        Assert.Equal("brush", window.ToolId);
+        Assert.All(ToolCatalog.All, tool => Assert.True(window.IsToolAvailable(tool.Id), tool.Id));
     });
 
     [Theory]
     [InlineData("select-ellipse")]
     [InlineData("select-lasso")]
     [InlineData("magic-wand")]
+    [InlineData("move-pixels")]
+    [InlineData("move-selection")]
     public Task Merged_selection_tools_can_be_picked(string id) => Ui.Run(() =>
         Assert.Equal(id, new Engine().CreateTool(id, new ToolContext(new Document(2, 2)))?.Id));
 }

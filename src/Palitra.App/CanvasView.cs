@@ -7,6 +7,13 @@ using Palitra.Core;
 
 namespace Palitra.App;
 
+/// <summary>What a left drag would do where the mouse is.</summary>
+public enum CanvasPointer
+{
+    Default, Move, Rotate, Pivot, ScaleLeft, ScaleRight, ScaleTop, ScaleBottom,
+    ScaleTopLeft, ScaleTopRight, ScaleBottomLeft, ScaleBottomRight,
+}
+
 /// <summary>Draws the image and turns pointer input into zoom, pan or tool calls.</summary>
 public sealed class CanvasView : Control
 {
@@ -26,6 +33,7 @@ public sealed class CanvasView : Control
     }
 
     public ITool? Tool { get; set; }
+    public CanvasPointer Pointer { get; private set; }
     public string ToolId { get; set; } = "";
     public bool SpaceHeld { get; set; }
     public bool PixelGrid { get; set; }
@@ -266,7 +274,8 @@ public sealed class CanvasView : Control
             }
 
         if (PixelGrid && view.Zoom >= 2) DrawGrid(context, visible);
-        DrawSelection(context);
+        // During a drag the move tools show their own box; the old selection border would trail behind.
+        if (!(Stroking && ToolId.StartsWith("move-", StringComparison.Ordinal))) DrawSelection(context);
         if (Tool?.Overlay is { } overlay) DrawOverlay(context, overlay);
         if (_zoomStart is { } start)
             context.DrawRectangle(null, new Pen(Palette.Brush(this, "Accent"), 1), new Rect(start, _last).Normalize());
@@ -359,6 +368,22 @@ public sealed class CanvasView : Control
     /// <summary>A mouse reports half pressure, which would halve a pressure-sized brush.</summary>
     public static float Pressure(PointerType type, float reported) => type == PointerType.Pen ? reported : 1;
 
+    private void UpdatePointer(Point mouse)
+    {
+        var overlay = ToolId.StartsWith("move-", StringComparison.Ordinal) ? Tool?.Overlay : null;
+        var pointer = CanvasPointer.Default;
+        if (overlay is { Outline.Count: 4 } && !SpaceHeld)
+        {
+            var view = _tab!.View;
+            var pivot = overlay.Handles.First(h => h.Kind == HandleKind.RotationCenter);
+            pointer = Pointers.At(mouse, [.. overlay.Outline.Select(p => view.ToView(new Point(p.X, p.Y)))],
+                view.ToView(new Point(pivot.X, pivot.Y)));
+        }
+        if (pointer == Pointer) return;
+        Pointer = pointer;
+        Cursor = Pointers.Cursor(pointer);
+    }
+
     private ToolInput Input(PointerEventArgs e, bool secondary, int clicks = 1)
     {
         var point = e.GetCurrentPoint(this);
@@ -408,6 +433,7 @@ public sealed class CanvasView : Control
         if (_tab is null) return;
         var position = e.GetPosition(this);
         PointerAt?.Invoke(_tab.View.ToImage(position));
+        if (!Stroking && !_panning) UpdatePointer(position);
         var delta = position - _last;
         _last = position;
 
