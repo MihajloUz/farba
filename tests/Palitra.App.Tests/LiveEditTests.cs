@@ -28,7 +28,7 @@ public class LiveEditTests
         "scroll.centerTopLeft", "scroll.centerBottomRight",
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
-        "tools.list", "help.about",
+        "scroll.home", "scroll.end", "tools.list", "tab.menu", "help.shortcuts", "help.about",
     ];
 
     [Fact]

@@ -205,7 +205,7 @@ public sealed partial class MainWindow : Window
                     "layers.visibility", "layers.import", "-", "layers.flipHorizontal", "layers.flipVertical",
                     "layers.rotate180", "-", "layers.goTop", "layers.goAbove", "layers.goBelow", "layers.goBottom",
                     "-", "layers.properties"),
-                Submenu("_Help", "help.about"),
+                Submenu("_Help", "help.shortcuts", "help.about"),
             },
         };
         var toggles = new StackPanel { Orientation = Orientation.Horizontal };
@@ -668,8 +668,30 @@ public sealed partial class MainWindow : Window
             {
                 if (e.InitialPressMouseButton == MouseButton.Middle) Act(() => CloseTab(tab));
             };
+            MakeTabDraggable(card, tab);
             _tabStrip.Children.Add(card);
         }
+    }
+
+    private void MakeTabDraggable(Control card, ImageTab tab)
+    {
+        double? start = null;
+        card.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) start = e.GetPosition(_tabStrip).X;
+        }, handledEventsToo: true);
+        card.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (start is not { } from) return;
+            start = null;
+            var x = e.GetPosition(_tabStrip).X;
+            if (_busy || Math.Abs(x - from) < 6) return;
+            // It goes after every other tab whose middle the mouse has passed.
+            var to = _tabStrip.Children.Count(c => c != card && c.Bounds.Center.X < x);
+            _tabs.Remove(tab);
+            _tabs.Insert(to, tab);
+            RefreshAll();
+        }, handledEventsToo: true);
     }
 
     private ContextMenu TabMenu(ImageTab tab)
@@ -680,6 +702,8 @@ public sealed partial class MainWindow : Window
             item.Click += (_, _) => Act(run);
             return item;
         }
+        var folder = Entry("Open folder", () => _dialogs.OpenFolder(System.IO.Path.GetDirectoryName(tab.Path)!));
+        folder.IsEnabled = tab.Path is not null;
         var copyPath = Entry("Copy path", async () => { if (Clipboard is { } c) await c.SetTextAsync(tab.Path); });
         copyPath.IsEnabled = tab.Path is not null;
         return new ContextMenu
@@ -687,6 +711,7 @@ public sealed partial class MainWindow : Window
             Items =
             {
                 copyPath,
+                folder,
                 Entry("Save", () => Save(tab)),
                 Entry("Save as…", () => SaveAs(tab)),
                 Entry("Close", () => CloseTab(tab)),
