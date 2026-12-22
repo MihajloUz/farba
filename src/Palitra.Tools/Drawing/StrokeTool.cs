@@ -98,11 +98,14 @@ public abstract class StrokeTool : ITool
         }
     }
 
-    /// <summary>Commits the stroke drawn so far, also when the button is still down.</summary>
+    /// <summary>
+    /// Commits the stroke drawn so far, also when the button is still down. A stroke that
+    /// changed no pixel leaves no step, so it does not cost the steps that could be redone.
+    /// </summary>
     public void Finish()
     {
         if (_edit is not null && _drawnTo != _last) Segment(_edit, _buffer!, _drawnTo, _last);
-        _edit?.Commit();
+        if (_buffer?.Changed() == true) _edit!.Commit();
         End();
     }
 
