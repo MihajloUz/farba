@@ -21,13 +21,26 @@ public class EraserToolTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Either_button_lowers_alpha_and_keeps_color(bool secondary)
+    public void Fully_erased_pixels_become_transparent_black(bool secondary)
     {
         Drag(Tool(), 2.5, 5, 15.5, 5, secondary);
 
-        Assert.Equal(new Bgra(0, 0, 255, 0), _canvas.Surface[8, 5]);
+        Assert.Equal(Clear, _canvas.Surface[8, 5]);
         Assert.Equal(Red, _canvas.Surface[8, 0]);
         Assert.True(Assert.Single(_canvas.Edits).Committed);
+    }
+
+    [Theory]
+    [InlineData(false, 204)]
+    [InlineData(true, 153)]
+    public void Strength_is_the_alpha_of_the_button_color(bool secondary, byte left)
+    {
+        _canvas.Context.Primary = new Bgra(0, 0, 0, 51);
+        _canvas.Context.Secondary = new Bgra(0, 0, 0, 102);
+
+        Drag(Tool(), 2.5, 5, 15.5, 5, secondary);
+
+        Assert.Equal(Red with { A = left }, _canvas.Surface[8, 5]);
     }
 
     [Fact]
