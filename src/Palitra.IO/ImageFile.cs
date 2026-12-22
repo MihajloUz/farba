@@ -19,7 +19,10 @@ public sealed record SaveOptions
         }
     }
 
-    /// <summary>Writes WebP without losing any detail.</summary>
+    /// <summary>
+    /// Writes WebP without losing anything visible. The color stored in fully transparent
+    /// pixels is dropped, because SkiaSharp offers no option to keep it.
+    /// </summary>
     public bool Lossless { get; init; }
 }
 
@@ -68,12 +71,15 @@ public static class ImageFile
     }
 
     /// <summary>
-    /// Saves in the format named by the extension and marks the document saved. Formats
-    /// other than .palitra hold the flattened image.
+    /// Saves in the format named by the extension. Formats other than .palitra hold the
+    /// flattened image. Returns true, and marks the document saved, only if the file keeps
+    /// everything the document holds; JPEG and WebP compression loss does not count.
     /// </summary>
-    public static void Save(Document document, string path, SaveOptions options)
+    public static bool Save(Document document, string path, SaveOptions options)
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
+        // Every format is held to what Load accepts.
+        NativeFormat.CheckLimits(document.Width, document.Height, layers: 1);
         Action<Stream> write = extension switch
         {
             ".palitra" => NativeFormat.PrepareWrite(document),
@@ -86,7 +92,11 @@ public static class ImageFile
                 + "Use .palitra, .png, .jpg, .bmp or .webp."),
         };
         AtomicFile.Write(path, write);
-        document.MarkSaved();
+
+        bool complete = extension == ".palitra"
+            || document.Layers is [{ Visible: true, Opacity: 255, BlendMode: BlendMode.Normal }];
+        if (complete) document.MarkSaved();
+        return complete;
     }
 
     private static Surface Flatten(Document document)
