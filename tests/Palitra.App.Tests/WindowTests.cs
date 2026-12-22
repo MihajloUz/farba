@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Palitra.Core;
 using Xunit;
 
@@ -277,5 +278,47 @@ public class ColorTests
         rig.Press(Key.X);
         Assert.Equal(255, rig.Window.Context.Primary.R);
         Assert.Equal(0, rig.Window.Context.Secondary.R);
+    });
+}
+
+public class ViewTests
+{
+    private static Rect ImageOnScreen(Rig rig)
+    {
+        var view = rig.Window.Canvas.Tab!.View;
+        var document = rig.Window.ActiveDocument;
+        return new Rect(view.Offset, new Size(document.Width, document.Height) * view.Zoom);
+    }
+
+    [Theory]
+    [InlineData(1e12, 1e12)]
+    [InlineData(-1e12, -1e12)]
+    public Task Scrolling_cannot_lose_the_image(double dx, double dy) => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Window.Canvas.Scroll(dx, dy);
+        var visible = ImageOnScreen(rig).Intersect(new Rect(rig.Window.Canvas.Bounds.Size));
+        Assert.True(visible.Width >= 16 && visible.Height >= 16, $"visible: {visible}");
+    });
+
+    [Fact]
+    public Task One_wheel_event_scrolls_a_limited_distance() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Window.Canvas.ZoomTo(8);
+        var before = ImageOnScreen(rig).Position;
+
+        rig.Window.MouseWheel(new Point(600, 400), new Vector(0, -2_000_000_000));
+
+        Assert.InRange(before.Y - ImageOnScreen(rig).Y, 1, 600);
+    });
+
+    [Fact]
+    public Task Resizing_the_window_keeps_the_image_centred() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Window.Width = 900;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(rig.Window.Canvas.Bounds.Width / 2, ImageOnScreen(rig).Center.X, 0.5);
     });
 }

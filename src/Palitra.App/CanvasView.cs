@@ -92,11 +92,35 @@ public sealed class CanvasView : Control
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        if (_tab is { Placed: true } && e.PreviousSize.Width > 0)
+        {
+            // What was in the middle stays in the middle.
+            var grown = e.NewSize - e.PreviousSize;
+            _tab.View.Offset += new Point(grown.Width / 2, grown.Height / 2);
+            Changed();
+        }
         Place();
+    }
+
+    /// <summary>Some of the image always stays on screen, so a view can't get lost.</summary>
+    private void KeepInReach()
+    {
+        if (_tab is null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        const double margin = 32;
+        var view = _tab.View;
+        var size = ImageSize * view.Zoom;
+        double Limit(double offset, double image, double window)
+        {
+            var keep = Math.Min(Math.Min(margin, image), window);
+            return Math.Clamp(offset, keep - image, window - keep);
+        }
+        view.Offset = new Point(
+            Limit(view.Offset.X, size.Width, Bounds.Width), Limit(view.Offset.Y, size.Height, Bounds.Height));
     }
 
     private void Changed()
     {
+        KeepInReach();
         InvalidateVisual();
         ViewChanged?.Invoke();
     }
@@ -382,15 +406,17 @@ public sealed class CanvasView : Control
     {
         base.OnPointerWheelChanged(e);
         if (_tab is null || e.Delta == default) return;
+        // Some drivers report an absurd first delta.
+        var delta = new Vector(Math.Clamp(e.Delta.X, -5, 5), Math.Clamp(e.Delta.Y, -5, 5));
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             _tab.View.Step(e.GetPosition(this), e.Delta.Y > 0 ? 1 : -1);
             Changed();
         }
         else if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-            Scroll((e.Delta.Y + e.Delta.X) * 60, 0);
+            Scroll((delta.Y + delta.X) * 60, 0);
         else
-            Scroll(e.Delta.X * 60, e.Delta.Y * 60);
+            Scroll(delta.X * 60, delta.Y * 60);
         e.Handled = true;
     }
 }
