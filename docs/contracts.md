@@ -151,6 +151,9 @@ Ids: `shapes`, `line`, `text`, `gradient`, `clone-stamp`, `recolor`.
   it. `Both` uses it for the outline and the other color for the fill.
 - The shortcuts `,` `.` `/` (start cap, dash, end cap) and `A` / `Shift+A` (next
   and previous shape) only change `ToolContext`; the app handles them.
+- Clone stamp: a press with `Ctrl` sets the source. The offset from it to the next
+  stroke then stays until a new source is set. `Overlay` has one `CloneSource` handle.
+  The button color's alpha sets the opacity.
 - Arrow keys during a right drag reach the tool as `Nudge` and rotate.
 - `ToolOverlay` adds `OpenOutline`, `Caret` and `Highlights`.
 
