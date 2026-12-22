@@ -21,7 +21,8 @@ public sealed partial class MainWindow
 
     private Control ToolsBody()
     {
-        var grid = new WrapPanel { Width = 72 };
+        // Four across keeps the panel above the colors on a short screen.
+        var grid = new WrapPanel { Width = 144 };
         foreach (var tool in ToolCatalog.All)
         {
             var button = new ToggleButton
