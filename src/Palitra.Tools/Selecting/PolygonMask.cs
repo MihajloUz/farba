@@ -42,8 +42,8 @@ internal static class PolygonMask
             }
         }
 
-        var covered = new float[right - left];
-        for (int y = top; y < bottom; y++)
+        // Rows are independent, so they are filled in parallel with one buffer per worker.
+        Parallel.For(top, bottom, () => new float[right - left], (y, _, covered) =>
         {
             Array.Clear(covered);
             for (int s = 0; s < samples; s++)
@@ -64,9 +64,10 @@ internal static class PolygonMask
                 byte value = (byte)Math.Min(255, covered[x - left] * 255 + 0.5f);
                 if (value == 0) continue;
                 mask[x, y] = value;
-                empty = false;
+                empty = false; // only ever cleared, so workers cannot undo each other
             }
-        }
+            return covered;
+        }, _ => { });
         return (mask, empty);
     }
 
