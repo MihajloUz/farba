@@ -134,6 +134,39 @@ public sealed partial class MainWindow
         return Task.CompletedTask;
     });
 
+    /// <summary>The layer rows, top layer first.</summary>
+    public IReadOnlyList<Control> LayerRows => _layerList.Children;
+
+    private int? _draggedLayer;
+    private double _dragStart;
+
+    /// <summary>Rows are dragged with the left button. A small wobble still counts as a click.</summary>
+    private void MakeDraggable(Control row, int index)
+    {
+        row.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) return;
+            _draggedLayer = index;
+            _dragStart = e.GetPosition(_layerList).Y;
+        }, handledEventsToo: true);
+        row.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (_draggedLayer is not { } from) return;
+            _draggedLayer = null;
+            var y = e.GetPosition(_layerList).Y;
+            if (Math.Abs(y - _dragStart) < 6) return;
+            var above = _layerList.Children.Count(c => c.Bounds.Bottom < y);
+            var to = ActiveDocument.Layers.Count - 1 - Math.Min(above, ActiveDocument.Layers.Count - 1);
+            if (to != from) Guard(() =>
+            {
+                Canvas.FinishEdit();
+                ActiveDocument.MoveLayer(from, to);
+                ActiveDocument.ActiveLayerIndex = to;
+                return Task.CompletedTask;
+            });
+        }, handledEventsToo: true);
+    }
+
     private void RefreshLayers()
     {
         _layerList.Children.Clear();
@@ -171,6 +204,7 @@ public sealed partial class MainWindow
                 RefreshAll();
             };
             row.DoubleTapped += (_, _) => Run("layers.properties");
+            MakeDraggable(row, index);
             _layerList.Children.Add(row);
         }
     }
