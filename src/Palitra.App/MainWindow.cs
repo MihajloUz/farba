@@ -182,6 +182,12 @@ public sealed partial class MainWindow : Window
             "file.close", "file.exit");
         file.Items.Insert(2, _recentMenu);
         RefreshRecent();
+        var edit = Submenu("_Edit", "edit.undo", "edit.redo", "-", "edit.cut", "edit.copy", "edit.copyMerged",
+            "edit.paste", "edit.pasteLayer", "edit.pasteImage", "-", "edit.copySelection", "-", "edit.erase",
+            "edit.fill", "edit.invertSelection", "edit.selectAll", "edit.deselect");
+        edit.Items.Insert(edit.Items.IndexOf(edit.Items.OfType<MenuItem>().First(i => i.Header is "Copy selection outline")) + 1,
+            Submenu("Paste selection outline", "edit.pasteSelection", "edit.pasteSelection.add",
+                "edit.pasteSelection.subtract", "edit.pasteSelection.intersect", "edit.pasteSelection.xor"));
         var view = Submenu("_View", "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection",
             "view.actualSize", "-", "view.pixelGrid", "-");
         view.Items.Add(Submenu("_Theme", "view.themeSystem", "view.themeLight", "view.themeDark"));
@@ -190,9 +196,7 @@ public sealed partial class MainWindow : Window
             Items =
             {
                 file,
-                Submenu("_Edit", "edit.undo", "edit.redo", "-", "edit.cut", "edit.copy", "edit.copyMerged",
-                    "edit.paste", "edit.pasteLayer", "edit.pasteImage", "-", "edit.erase", "edit.fill",
-                    "edit.invertSelection", "edit.selectAll", "edit.deselect"),
+                edit,
                 view,
                 Submenu("_Image", "image.crop", "image.resize", "image.canvasSize", "-", "image.flipHorizontal",
                     "image.flipVertical", "-", "image.rotateCw", "image.rotateCcw", "image.rotate180", "-",

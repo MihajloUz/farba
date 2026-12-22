@@ -279,8 +279,10 @@ public sealed partial class MainWindow
     private async Task Paste(bool newLayer)
     {
         if (await _clipboard.Get() is not { } pixels) return;
-        var (x, y) = PasteCorner();
         var document = ActiveDocument;
+        if (await Fit(document, pixels.Width, pixels.Height) is not { } grown) return;
+        // A picture the canvas was enlarged for starts at its corner, so that all of it shows.
+        var (x, y) = grown ? (0, 0) : PasteCorner();
         if (newLayer) document.AddLayer($"Layer {document.Layers.Count + 1}", pixels, x, y);
         else document.Paste(pixels, x, y);
         SelectTool("move-pixels");
@@ -297,7 +299,24 @@ public sealed partial class MainWindow
         if (await _dialogs.PickOpen() is not { } path) return;
         var source = await Blocking(() => _backend.Load(path));
         var name = System.IO.Path.GetFileNameWithoutExtension(path);
-        ActiveDocument.AddLayer(name, source.CopySelection(merged: true), 0, 0);
+        var document = ActiveDocument;
+        if (await Fit(document, source.Width, source.Height) is null) return;
+        document.AddLayer(name, source.CopySelection(merged: true), 0, 0);
+    }
+
+    /// <summary>
+    /// Asks about the canvas when a picture is larger than it. Returns whether the canvas
+    /// was enlarged, or null to add nothing.
+    /// </summary>
+    private async Task<bool?> Fit(Document document, int width, int height)
+    {
+        if (width <= document.Width && height <= document.Height) return false;
+        var (w, h) = (Math.Max(width, document.Width), Math.Max(height, document.Height));
+        var choice = await _dialogs.AskGrow(w, h);
+        if (choice == GrowChoice.Keep) return false;
+        if (choice == GrowChoice.Cancel || !await Allowed(w, h)) return null;
+        await Busy(() => document.ResizeCanvas(w, h, Anchor.TopLeft, default));
+        return true;
     }
 
     /// <summary>Shows the wait cursor while a long change runs on a large image.</summary>

@@ -21,7 +21,7 @@ public class LiveEditTests
     /// <summary>Commands that change neither the document nor the selection.</summary>
     private static readonly string[] Harmless =
     [
-        "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
+        "edit.copySelection", "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
         "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
         "view.themeSystem", "view.themeLight", "view.themeDark",
         "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",

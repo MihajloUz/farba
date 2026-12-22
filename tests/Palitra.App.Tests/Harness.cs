@@ -63,8 +63,9 @@ internal sealed class FakeBackend : IBackend
     /// <summary>Set to hold a save open until the test completes it.</summary>
     public TaskCompletionSource? Gate { get; set; }
 
+    public Func<Document> Loaded { get; set; } = () => new Document(4, 4);
     public Task<Document> Load(string path) =>
-        LoadError is null ? Task.FromResult(new Document(4, 4)) : Task.FromException<Document>(LoadError);
+        LoadError is null ? Task.FromResult(Loaded()) : Task.FromException<Document>(LoadError);
 
     public Func<string, SaveResult> Result { get; set; } = _ => SaveResult.Complete;
 
@@ -108,6 +109,9 @@ internal sealed class FakeDialogs : IDialogs
         if (note is not null) Notes.Add(note);
         return Task.FromResult(Choices.Count > 0 ? Choices.Dequeue() : Choice);
     }
+    public GrowChoice Grow { get; set; } = GrowChoice.Keep;
+    public int GrowPrompts { get; private set; }
+    public Task<GrowChoice> AskGrow(int width, int height) { GrowPrompts++; return Task.FromResult(Grow); }
     public List<string> Offers { get; } = [];
     public string? Accept { get; set; }
     public Task<string?> OfferKeeping(string message, IReadOnlyList<string> formats)
