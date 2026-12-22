@@ -58,21 +58,33 @@ void Paste(Surface pixels, int x, int y)         // into the active layer, selec
 ## Files (`Palitra.IO`)
 ```csharp
 Document ImageFile.Load(string path)
-void ImageFile.Save(Document document, string path, SaveOptions options)
+SaveResult ImageFile.Save(Document document, string path, SaveOptions options)
+enum SaveResult { Complete, LayersLost, TransparencyLost }
 sealed record SaveOptions { int Quality = 95; bool Lossless = false; }
 sealed class ImageFormatException : Exception
 ```
 - `Load` judges the type by content: PNG, JPEG, BMP, WebP or `.palitra`. It
   applies a JPEG's camera orientation. The result is not dirty.
 - `Save` picks the format from the extension (`.palitra`, `.png`, `.jpg`,
-  `.jpeg`, `.bmp`, `.webp`) and calls `MarkSaved`. Every format except
+  `.jpeg`, `.bmp`, `.webp`). Every format except
   `.palitra` holds the flattened image, so the app asks before saving layers to
   one.
+- `Save` calls `MarkSaved` only when it returns `Complete`. Otherwise the
+  document stays dirty and the app says what the file does not hold.
+  - `LayersLost`: a format other than `.palitra`, unless the document is a single
+    visible layer at full opacity with Normal blending.
+  - `TransparencyLost`: JPEG or BMP, and some pixel is not fully opaque, so it was
+    put on white. When both apply, the result is `LayersLost`.
+  - Compression loss in JPEG and WebP still counts as `Complete`.
+- Every format refuses, with `ImageFormatException`, a size that `Load` would
+  reject, and leaves the old file untouched.
 - JPEG and BMP have no transparency: the image is blended over white. BMP is
   written as 24-bit.
 - `Quality` is 1 to 100, for JPEG and lossy WebP. Other values throw
-  `ArgumentOutOfRangeException` when set. `Lossless` applies to WebP.
-- A save that fails leaves the old file unchanged.
+  `ArgumentOutOfRangeException` when set. `Lossless` applies to WebP; it drops the
+  color of fully transparent pixels.
+- A save that fails leaves the old file unchanged. A read-only file is not
+  replaced: `Save` throws `UnauthorizedAccessException`.
 - `ImageFormatException`: unreadable content, an unsupported extension, or an
   image too large for the format. Its message is meant for the user.
 - Missing files, full disks and permissions stay `IOException` or
@@ -113,6 +125,13 @@ Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the docu
 The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
 another command, and `Nudge` for arrow keys. Undo during a stroke or live edit
 calls `Cancel`.
+
+`ToolContext.MoveResampling` (`Nearest`, `Bilinear`, `Bicubic`; default
+`Bilinear`) sets how the move tools resample. A live move reapplies when it
+changes.
+
+`ITool.Angle` is the live edit's clockwise rotation in degrees, or null when
+there is nothing to show. The app puts it in the status bar.
 
 `ITool.Overlay` gives the outline and drag handles in image pixels. The app reads
 it after every call to the tool and after `SettingsChanged`, and draws it at a

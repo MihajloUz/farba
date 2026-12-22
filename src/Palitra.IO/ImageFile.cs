@@ -19,8 +19,21 @@ public sealed record SaveOptions
         }
     }
 
-    /// <summary>Writes WebP without losing any detail.</summary>
+    /// <summary>
+    /// Writes WebP without losing anything visible. The color stored in fully transparent
+    /// pixels is dropped, because SkiaSharp offers no option to keep it.
+    /// </summary>
     public bool Lossless { get; init; }
+}
+
+/// <summary>What a save kept. Anything but <see cref="Complete"/> leaves the document unsaved.</summary>
+public enum SaveResult
+{
+    Complete,
+    /// <summary>The file holds the flattened picture, without the layers or their settings.</summary>
+    LayersLost,
+    /// <summary>Transparent parts were put on white, because the format has no transparency.</summary>
+    TransparencyLost,
 }
 
 public static class ImageFile
@@ -68,25 +81,43 @@ public static class ImageFile
     }
 
     /// <summary>
-    /// Saves in the format named by the extension and marks the document saved. Formats
-    /// other than .palitra hold the flattened image.
+    /// Saves in the format named by the extension. Formats other than .palitra hold the
+    /// flattened image. Marks the document saved only when the result is
+    /// <see cref="SaveResult.Complete"/>; JPEG and WebP compression loss does not count.
     /// </summary>
-    public static void Save(Document document, string path, SaveOptions options)
+    public static SaveResult Save(Document document, string path, SaveOptions options)
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
+        // Every format is held to what Load accepts.
+        NativeFormat.CheckLimits(document.Width, document.Height, layers: 1);
+        bool transparencyLost = false;
+        Surface Opaque()
+        {
+            var flat = Flatten(document);
+            transparencyLost = HasTransparency(flat);
+            return OnWhite(flat);
+        }
+
         Action<Stream> write = extension switch
         {
             ".palitra" => NativeFormat.PrepareWrite(document),
             ".png" => stream => stream.Write(Raster.EncodePng(Flatten(document))),
-            ".jpg" or ".jpeg" => stream => stream.Write(Raster.EncodeJpeg(OnWhite(document), options.Quality)),
-            ".bmp" => stream => Raster.WriteBmp(OnWhite(document), stream),
+            ".jpg" or ".jpeg" => stream => stream.Write(Raster.EncodeJpeg(Opaque(), options.Quality)),
+            ".bmp" => stream => Raster.WriteBmp(Opaque(), stream),
             ".webp" => stream => stream.Write(Raster.EncodeWebp(Flatten(document), options.Quality, options.Lossless)),
             _ => throw new ImageFormatException(
                 $"Palitra cannot save {(extension.Length > 0 ? extension + " files" : "a file without an extension")}. "
                 + "Use .palitra, .png, .jpg, .bmp or .webp."),
         };
         AtomicFile.Write(path, write);
-        document.MarkSaved();
+
+        bool keepsLayers = extension == ".palitra"
+            || document.Layers is [{ Visible: true, Opacity: 255, BlendMode: BlendMode.Normal }];
+        var result = !keepsLayers ? SaveResult.LayersLost
+            : transparencyLost ? SaveResult.TransparencyLost
+            : SaveResult.Complete;
+        if (result == SaveResult.Complete) document.MarkSaved();
+        return result;
     }
 
     private static Surface Flatten(Document document)
@@ -106,10 +137,17 @@ public static class ImageFile
         || start.StartsWith("BM"u8)
         || (start.Length >= 12 && start.StartsWith("RIFF"u8) && start[8..].StartsWith("WEBP"u8));
 
-    /// <summary>For formats without transparency.</summary>
-    private static Surface OnWhite(Document document)
+    private static bool HasTransparency(Surface surface)
     {
-        var flat = Flatten(document);
+        for (int y = 0; y < surface.Height; y++)
+            foreach (var pixel in surface.Row(y))
+                if (pixel.A != 255) return true;
+        return false;
+    }
+
+    /// <summary>For formats without transparency.</summary>
+    private static Surface OnWhite(Surface flat)
+    {
         var result = new Surface(flat.Width, flat.Height);
         var white = new Bgra(255, 255, 255, 255);
         for (int y = 0; y < flat.Height; y++)

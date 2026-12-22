@@ -72,7 +72,49 @@ internal static class Raster
             var row = MemoryMarshal.AsBytes(surface.Row(y));
             source.Slice(y * bitmap.RowBytes, row.Length).CopyTo(row);
         }
-        return Upright(surface, codec.EncodedOrigin);
+        // Skia reads the orientation tag of JPEG and WebP but not of PNG.
+        return Upright(surface, PngOrientation(bytes) ?? codec.EncodedOrigin);
+    }
+
+    /// <summary>The orientation in a PNG's eXIf chunk, or null without a usable one.</summary>
+    private static SKEncodedOrigin? PngOrientation(ReadOnlySpan<byte> png)
+    {
+        if (!png.StartsWith((ReadOnlySpan<byte>)[0x89, (byte)'P', (byte)'N', (byte)'G'])) return null;
+
+        // After the 8-byte signature: length, type, data and checksum, repeated.
+        for (int at = 8; at + 8 <= png.Length;)
+        {
+            uint length = BinaryPrimitives.ReadUInt32BigEndian(png[at..]);
+            if (length > png.Length - at - 8) return null;
+            if (png.Slice(at + 4, 4).SequenceEqual("eXIf"u8)) return ExifOrientation(png.Slice(at + 8, (int)length));
+            at += 12 + (int)length;
+        }
+        return null;
+    }
+
+    /// <summary>Reads tag 0x0112 from the first directory of a TIFF block.</summary>
+    private static SKEncodedOrigin? ExifOrientation(ReadOnlySpan<byte> tiff)
+    {
+        if (tiff.Length < 8) return null;
+        bool big = tiff.StartsWith("MM"u8);
+        if (!big && !tiff.StartsWith("II"u8)) return null;
+
+        static ushort Short(ReadOnlySpan<byte> b, bool big) =>
+            big ? BinaryPrimitives.ReadUInt16BigEndian(b) : BinaryPrimitives.ReadUInt16LittleEndian(b);
+
+        uint directory = big
+            ? BinaryPrimitives.ReadUInt32BigEndian(tiff[4..])
+            : BinaryPrimitives.ReadUInt32LittleEndian(tiff[4..]);
+        if (directory > tiff.Length - 2) return null;
+
+        int entries = Short(tiff[(int)directory..], big);
+        for (int i = 0, at = (int)directory + 2; i < entries && at + 12 <= tiff.Length; i++, at += 12)
+        {
+            if (Short(tiff[at..], big) != 0x0112) continue;
+            int value = Short(tiff[(at + 8)..], big);
+            return value is >= 1 and <= 8 ? (SKEncodedOrigin)value : null;
+        }
+        return null;
     }
 
     /// <summary>Turns or mirrors a photo the way its camera orientation tag asks.</summary>

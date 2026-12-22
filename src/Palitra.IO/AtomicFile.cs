@@ -10,8 +10,13 @@ internal static class AtomicFile
     {
         var file = new FileInfo(Path.GetFullPath(path));
         var target = file.LinkTarget is null ? file.FullName : file.ResolveLinkTarget(returnFinalTarget: true)!.FullName;
-        var temporary = Path.Combine(
-            Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.{Path.GetRandomFileName()}.tmp");
+        // Renaming would replace a read-only file, so refuse before writing anything.
+        if (File.Exists(target) && File.GetAttributes(target).HasFlag(FileAttributes.ReadOnly))
+            throw new UnauthorizedAccessException(
+                $"{Path.GetFileName(path)} is read-only. Save under another name, or allow writing to the file first.");
+
+        // Without the target's name, so that any legal name can be saved.
+        var temporary = Path.Combine(Path.GetDirectoryName(target)!, $".{Path.GetRandomFileName()}.tmp");
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         UnixFileMode? mode = null;
         if (!OperatingSystem.IsWindows() && File.Exists(target))
