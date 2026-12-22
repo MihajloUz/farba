@@ -2,34 +2,37 @@ using Palitra.Core;
 
 namespace Palitra.Tools.Selecting;
 
-/// <summary>Selects whole pixels in a rectangle. Shift makes it square.</summary>
-public sealed class RectangleSelectTool(ToolContext context) : DragSelectionTool(context)
+/// <summary>
+/// Selects whole pixels in a rectangle: any size (Shift makes a square), a fixed ratio, or a
+/// fixed size that follows the pointer.
+/// </summary>
+public sealed class RectangleSelectTool(ToolContext context) : BoxSelectionTool(context)
 {
-    private double _startX, _startY, _endX, _endY;
-
     public override string Id => "select-rectangle";
 
     private protected override void Start(ToolInput input)
     {
-        (_startX, _startY) = (Math.Round(input.X), Math.Round(input.Y));
-        (_endX, _endY) = (_startX, _startY);
+        base.Start(input);
+        if (Context.RectangleSizing == RectangleSizing.FixedSize) Extend(input);
     }
 
     private protected override void Extend(ToolInput input)
     {
-        double dx = Math.Round(input.X) - _startX, dy = Math.Round(input.Y) - _startY;
-        if (input.Shift)
-        {
-            double side = Math.Max(Math.Abs(dx), Math.Abs(dy));
-            (dx, dy) = (Math.CopySign(side, dx), Math.CopySign(side, dy));
-        }
-        (_endX, _endY) = (_startX + dx, _startY + dy);
+        if (Context.RectangleSizing != RectangleSizing.FixedSize) base.Extend(input);
+        else
+            SetBox(Math.Round(input.X), Math.Round(input.Y),
+                Math.Round(Context.RectangleWidth), Math.Round(Context.RectangleHeight));
     }
 
-    private protected override IReadOnlyList<(double X, double Y)> Outline()
+    private protected override (double Dx, double Dy) Size(ToolInput input, double dx, double dy)
     {
-        double left = Math.Min(_startX, _endX), right = Math.Max(_startX, _endX);
-        double top = Math.Min(_startY, _endY), bottom = Math.Max(_startY, _endY);
-        return [(left, top), (right, top), (right, bottom), (left, bottom)];
+        if (Context.RectangleSizing != RectangleSizing.FixedRatio) return base.Size(input, dx, dy);
+        double w = Context.RectangleWidth, h = Context.RectangleHeight;
+        double scale = Math.Max(Math.Abs(dx) / w, Math.Abs(dy) / h);
+        return (Math.CopySign(Math.Round(scale * w), dx), Math.CopySign(Math.Round(scale * h), dy));
     }
+
+    private protected override IReadOnlyList<(double X, double Y)> Shape(
+        double left, double top, double right, double bottom) =>
+        [(left, top), (right, top), (right, bottom), (left, bottom)];
 }
