@@ -70,7 +70,7 @@ public sealed class FillTool(ToolContext context) : ITool
 
         var source = live.Original;
         if (context.SampleSource == SampleSource.Image)
-            source = live.Image ??= Composite.Area(live.Document, new RectI(0, 0, target.Width, target.Height));
+            source = live.Image ??= CompositeWithoutFill(live);
 
         var mode = context.FloodMode;
         if (live.Flip) mode = mode == FloodMode.Global ? FloodMode.Contiguous : FloodMode.Global;
@@ -84,6 +84,20 @@ public sealed class FillTool(ToolContext context) : ITool
         if (changed.IsEmpty) return;
         live.Edit.Touch(changed);
         Repaint(live, selection, old, bounds, filled);
+    }
+
+    /// <summary>The visible image as it was before this fill.</summary>
+    private static Surface CompositeWithoutFill(Live live)
+    {
+        var target = live.Edit.Target;
+        var painted = live.Painted;
+        if (!painted.IsEmpty)
+        {
+            live.Edit.Touch(painted);
+            for (int y = painted.Y; y < painted.Y + painted.Height; y++)
+                live.Original.Row(y).Slice(painted.X, painted.Width).CopyTo(target.Row(y)[painted.X..]);
+        }
+        return Composite.Area(live.Document, new RectI(0, 0, target.Width, target.Height));
     }
 
     /// <summary>Puts the old fill back and paints the new one, rows in parallel.</summary>
