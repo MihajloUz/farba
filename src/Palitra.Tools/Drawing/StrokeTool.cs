@@ -46,7 +46,13 @@ public abstract class StrokeTool : ITool
     {
         if (_edit is null) return;
         PointerMove(input);
-        _edit.Commit();
+        Finish();
+    }
+
+    /// <summary>Commits the stroke drawn so far, also when the button is still down.</summary>
+    public void Finish()
+    {
+        _edit?.Commit();
         End();
     }
 

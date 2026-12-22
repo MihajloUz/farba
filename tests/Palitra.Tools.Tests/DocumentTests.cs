@@ -83,6 +83,24 @@ public class DocumentTests
         Assert.Equal(1, _canvas.Edits);
     }
 
+    [Theory]
+    [MemberData(nameof(Tools))]
+    public void Finish_commits_so_a_command_can_follow_mid_drag(string id)
+    {
+        ITool tool = Tool(id);
+        tool.PointerDown(At(10.5, 10.5));
+        tool.PointerMove(At(100.5, 50.5));
+
+        tool.Finish();
+        _canvas.Document.AddLayer();
+        var after = _canvas.Pixels();
+        tool.PointerMove(At(150.5, 80.5));
+        tool.PointerUp(At(150.5, 80.5));
+
+        Assert.Equal(after, _canvas.Pixels());
+        Assert.Equal(2, _canvas.Edits); // the tool's edit and the new layer
+    }
+
     [Fact]
     public void Picker_reads_the_composite_of_all_layers()
     {
