@@ -125,16 +125,18 @@ internal sealed class TextLayout : IDisposable
     }
 
     /// <summary>
-    /// The part of a visible character the font can show. Without text shaping a skin tone or
-    /// style selector the font lacks would come out as an empty box, so it is left off.
+    /// The part of a visible character that can be drawn without text shaping. A skin tone
+    /// after an emoji would come out as a square of its own, and a joiner or style selector
+    /// the font lacks as an empty box, so those are left off.
     /// </summary>
     private static string Drawable(string element, SKFont font)
     {
         var kept = new StringBuilder();
         foreach (var rune in element.EnumerateRunes())
         {
-            bool modifier = rune.Value is >= 0x1F3FB and <= 0x1F3FF or >= 0xFE00 and <= 0xFE0F or 0x200D;
-            if (!modifier || font.ContainsGlyph(rune.Value)) kept.Append(rune.ToString());
+            if (kept.Length > 0 && rune.Value is >= 0x1F3FB and <= 0x1F3FF) continue;
+            bool selector = rune.Value is >= 0xFE00 and <= 0xFE0F or 0x200D;
+            if (!selector || font.ContainsGlyph(rune.Value)) kept.Append(rune.ToString());
         }
         return kept.ToString();
     }

@@ -359,4 +359,27 @@ public class TextToolTests
 
         Assert.Equal(withOne, _canvas.Pixels());
     }
+
+    // With an emoji font the tone has a glyph of its own, a colored square.
+    [Fact]
+    public void A_skin_tone_is_left_off_even_when_the_font_has_it()
+    {
+        var family = TextTool.FontFamilies.FirstOrDefault(f =>
+        {
+            using var face = SkiaSharp.SKTypeface.FromFamilyName(f);
+            using var font = new SkiaSharp.SKFont(face);
+            return font.ContainsGlyph(0x1F44D) && font.ContainsGlyph(0x1F3FD);
+        });
+        Assert.SkipWhen(family is null, "no installed font has emoji skin tones");
+        _canvas.Context.FontFamily = family!;
+        Bgra[] Render(string s)
+        {
+            Start(s + "a");
+            var pixels = _canvas.Pixels();
+            _tool.Cancel();
+            return pixels;
+        }
+
+        Assert.Equal(Render("\U0001F44D"), Render("\U0001F44D\U0001F3FD"));
+    }
 }
