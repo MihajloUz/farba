@@ -70,7 +70,7 @@ public class ShortcutTests
         { Key.K, M.None, ["color-picker"] }, { Key.F, M.None, ["fill"] },
         { Key.M, S, ["move-selection", "move-pixels"] },
         { Key.Z, M.None, ["zoom"] }, { Key.H, M.None, ["pan"] },
-        { Key.G, M.None, ["gradient"] }, { Key.L, M.None, ["clone-stamp"] }, { Key.R, M.None, ["recolor"] },
+        { Key.G, M.None, ["gradient"] }, { Key.L, M.None, ["clone-stamp"] }, { Key.R, M.None, ["recolor"] }, { Key.T, M.None, ["text"] },
         { Key.O, M.None, ["line", "shapes", "line"] }, { Key.O, S, ["shapes", "line"] },
     };
 

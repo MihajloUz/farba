@@ -146,6 +146,9 @@ internal sealed class FakeDialogs : IDialogs
 internal sealed class FakeClipboard : IImageClipboard
 {
     public Surface? Content { get; set; }
+    public string? Text { get; set; }
+    public Task SetText(string text) { Text = text; return Task.CompletedTask; }
+    public Task<string?> GetText() => Task.FromResult(Text);
     public Task Set(Surface pixels) { Content = pixels; return Task.CompletedTask; }
     public Task<Surface?> Get() => Task.FromResult(Content);
 }

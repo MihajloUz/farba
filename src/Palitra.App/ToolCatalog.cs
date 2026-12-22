@@ -20,6 +20,7 @@ public static class ToolCatalog
         new("eraser", "Eraser", 'E', "Drag to erase."),
         new("pencil", "Pencil", 'P', "Draw one pixel lines."),
         new("color-picker", "Color picker", 'K', "Click to take a color. Ctrl reads all layers."),
+        new("text", "Text", 'T', "Click and type. Enter starts a new line; Esc finishes."),
         new("gradient", "Gradient", 'G', "Drag from the first color to the second. Right drag swaps them."),
         new("clone-stamp", "Clone stamp", 'L', "Ctrl+click the spot to copy from, then paint."),
         new("recolor", "Recolor", 'R', "Paint over a color to change it. The right button uses the secondary color."),

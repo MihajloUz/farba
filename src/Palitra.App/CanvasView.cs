@@ -49,7 +49,7 @@ public sealed class CanvasView : Control
     public event Action<Exception>? ToolFailed;
 
     /// <summary>An error in a tool must not close the app and lose the open images.</summary>
-    private void Use(Action<ITool> call)
+    public void Use(Action<ITool> call)
     {
         if (Tool is not { } tool) return;
         try

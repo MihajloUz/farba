@@ -4,6 +4,8 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Palitra.Core;
 
+using Palitra.Tools.Vector;
+
 namespace Palitra.App;
 
 /// <summary>The second tool bar row. It lists only the settings the active tool reads.</summary>
@@ -38,6 +40,21 @@ internal static class ToolOptions
             yield return Labeled("Curve", Words(Enum.GetValues<CurveType>(), c.CurveType, v => c.CurveType = v));
             yield return Labeled("Start cap", Words(Enum.GetValues<LineCap>(), c.StartCap, v => c.StartCap = v));
             yield return Labeled("End cap", Words(Enum.GetValues<LineCap>(), c.EndCap, v => c.EndCap = v));
+        }
+        if (tool == "text")
+        {
+            // The empty name stands for the system's default font.
+            var fonts = Choice<string>(["", .. TextTool.FontFamilies], c.FontFamily, v => c.FontFamily = v);
+            fonts.ItemTemplate = new FuncDataTemplate<string>((name, _) =>
+                new TextBlock { Text = string.IsNullOrEmpty(name) ? "Default" : name });
+            fonts.MaxDropDownHeight = 400;
+            yield return Labeled("Font", fonts);
+            yield return Labeled("Size", Number(c.FontSize, 1, 2000, 1, v => c.FontSize = v));
+            yield return Check("Bold", c.Bold, v => c.Bold = v);
+            yield return Check("Italic", c.Italic, v => c.Italic = v);
+            yield return Check("Underline", c.Underline, v => c.Underline = v);
+            yield return Check("Strikeout", c.Strikeout, v => c.Strikeout = v);
+            yield return Labeled("Align", Words(Enum.GetValues<TextAlign>(), c.TextAlign, v => c.TextAlign = v));
         }
         if (tool == "gradient")
         {
@@ -94,9 +111,9 @@ internal static class ToolOptions
             yield return Labeled("Alpha", Choice(Enum.GetValues<ToleranceAlpha>(), c.ToleranceAlpha, v => c.ToleranceAlpha = v));
             yield return Labeled("Sampling", Words(Enum.GetValues<RecolorSampling>(), c.RecolorSampling, v => c.RecolorSampling = v));
         }
-        if (tipped || tool is "fill" or "shapes" or "line")
+        if (tipped || tool is "fill" or "shapes" or "line" or "text")
             yield return Check("Antialias", c.Antialias, v => c.Antialias = v);
-        if (tool is "brush" or "pencil" or "fill" or "shapes" or "line" or "gradient" or "clone-stamp")
+        if (tool is "brush" or "pencil" or "fill" or "shapes" or "line" or "gradient" or "clone-stamp" or "text")
         {
             object[] modes = ["Overwrite", .. Enum.GetValues<BlendMode>().Cast<object>()];
             yield return Labeled("Blend", Choice(modes, c.Overwrite ? "Overwrite" : c.BlendMode, v =>
