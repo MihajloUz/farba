@@ -47,13 +47,18 @@ internal readonly struct InverseMap
 /// <summary>Reads between the pixels of the original box, repeating its edge pixels outside it.</summary>
 internal static class Sampler
 {
-    public delegate void Add(int x, int y, float weight);
+    /// <summary>Receives the pixels that make up one sample. A struct, so calls are not virtual.</summary>
+    public interface ISink
+    {
+        void Add(int x, int y, float weight);
+    }
 
-    public static void Visit(double u, double v, int width, int height, Resampling mode, Add add)
+    public static void Visit<T>(double u, double v, int width, int height, Resampling mode, ref T sink)
+        where T : struct, ISink
     {
         if (mode == Resampling.Nearest)
         {
-            add(Math.Clamp((int)Math.Floor(u), 0, width - 1), Math.Clamp((int)Math.Floor(v), 0, height - 1), 1);
+            sink.Add(Math.Clamp((int)Math.Floor(u), 0, width - 1), Math.Clamp((int)Math.Floor(v), 0, height - 1), 1);
             return;
         }
 
@@ -68,7 +73,7 @@ internal static class Sampler
             for (int x = x0 - radius + 1; x <= x0 + radius; x++)
             {
                 float w = wy * Weight(Math.Abs(u - x), mode);
-                if (w != 0) add(Math.Clamp(x, 0, width - 1), Math.Clamp(y, 0, height - 1), w);
+                if (w != 0) sink.Add(Math.Clamp(x, 0, width - 1), Math.Clamp(y, 0, height - 1), w);
             }
         }
     }

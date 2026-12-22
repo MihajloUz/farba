@@ -60,23 +60,41 @@ internal sealed class SelectionData
         return inside ? _coverage[y * _width + x] : (byte)0;
     }
 
-    /// <summary>Builds a canvas mask and finds its tight bounds.</summary>
+    /// <summary>
+    /// Builds a canvas mask and finds its tight bounds. Rows are filled in parallel, so
+    /// <paramref name="coverage"/> must only read.
+    /// </summary>
     public static SelectionData Create(int width, int height, Func<int, int, byte> coverage)
     {
         var data = new byte[width * height];
-        int left = width, top = height, right = -1, bottom = -1;
-        for (int y = 0; y < height; y++)
+        // First and last selected column of each row.
+        var rows = new (int Left, int Right)[height];
+        Parallel.For(0, height, y =>
+        {
+            int left = width, right = -1;
             for (int x = 0; x < width; x++)
             {
                 byte value = coverage(x, y);
                 if (value == 0) continue;
                 data[y * width + x] = value;
                 left = Math.Min(left, x);
-                right = Math.Max(right, x);
-                top = Math.Min(top, y);
-                bottom = y;
+                right = x;
             }
-        return right < 0 ? None : new SelectionData(data, width, new RectI(left, top, right - left + 1, bottom - top + 1));
+            rows[y] = (left, right);
+        });
+
+        int minX = width, maxX = -1, minY = height, maxY = -1;
+        for (int y = 0; y < height; y++)
+        {
+            if (rows[y].Right < 0) continue;
+            minX = Math.Min(minX, rows[y].Left);
+            maxX = Math.Max(maxX, rows[y].Right);
+            minY = Math.Min(minY, y);
+            maxY = y;
+        }
+        return maxX < 0
+            ? None
+            : new SelectionData(data, width, new RectI(minX, minY, maxX - minX + 1, maxY - minY + 1));
     }
 
     public bool SameAs(SelectionData other) =>
