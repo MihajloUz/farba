@@ -151,6 +151,13 @@ Ids: `shapes`, `line`, `text`, `gradient`, `clone-stamp`, `recolor`.
   it. `Both` uses it for the outline and the other color for the fill.
 - The shortcuts `,` `.` `/` (start cap, dash, end cap) and `A` / `Shift+A` (next
   and previous shape) only change `ToolContext`; the app handles them.
+- Clone stamp: a press with `Ctrl` sets the source. The offset from it to the next
+  stroke then stays until a new source is set. `Overlay` has one `CloneSource` handle.
+  The button color's alpha sets the opacity.
+- Recolor: the left button paints the primary color, the right the secondary, over
+  pixels within `Tolerance` of the sampled color. Their differences from it are kept. A fully
+  transparent pixel, or any pixel when the sampled color is fully transparent, has no
+  color to differ by and takes the new one; its alpha shifts like the rest.
 - Arrow keys during a right drag reach the tool as `Nudge` and rotate.
 - `ToolOverlay` adds `OpenOutline`, `Caret` and `Highlights`.
 
@@ -175,7 +182,7 @@ would likely fix in milestone 3:
 - Emoji are drawn in one color.
 - A joined emoji, such as a family, shows as its separate people. The caret and Delete still
   treat it as one character.
-- A skin tone the font cannot draw is left off.
+- Skin tones are left off.
 
 ## Milestones
 Every `?` in `docs/parity.md` is confirmed at the proposed number. The three

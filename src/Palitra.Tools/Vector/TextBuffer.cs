@@ -10,6 +10,13 @@ namespace Palitra.Tools.Vector;
 /// </summary>
 internal sealed class TextBuffer
 {
+    /// <summary>Where the visible characters start, and the end of the text. Kept because word
+    /// jumps ask for it at every character.</summary>
+    private int[] _boundaries = [0];
+
+    /// <summary>How often the whole text has been read to find them.</summary>
+    public int Scans { get; private set; }
+
     public string Text { get; private set; } = "";
     public int Caret { get; private set; }
     /// <summary>The other end of the selection; equal to the caret without one.</summary>
@@ -33,6 +40,7 @@ internal sealed class TextBuffer
         // The mark may arrive on its own, after its letter.
         string head = (Text[..SelectionStart] + clean).Normalize(NormalizationForm.FormC);
         Text = (head + Text[SelectionEnd..]).Normalize(NormalizationForm.FormC);
+        _boundaries = Boundaries();
         // A typed mark can also join the character after it.
         Caret = Anchor = Snap(Math.Min(head.Length, Text.Length));
     }
@@ -53,10 +61,19 @@ internal sealed class TextBuffer
         Insert("");
     }
 
-    public int Next(int position) =>
-        position >= Text.Length ? Text.Length : position + StringInfo.GetNextTextElementLength(Text, position);
+    public int Next(int position)
+    {
+        int at = Array.BinarySearch(_boundaries, position);
+        int after = at >= 0 ? at + 1 : ~at;
+        return after < _boundaries.Length ? _boundaries[after] : Text.Length;
+    }
 
-    public int Previous(int position) => Boundaries().LastOrDefault(b => b < position);
+    public int Previous(int position)
+    {
+        int at = Array.BinarySearch(_boundaries, position);
+        int before = (at >= 0 ? at : ~at) - 1;
+        return before < 0 ? 0 : _boundaries[before];
+    }
 
     public int LineStart(int position) => position == 0 ? 0 : Text.LastIndexOf('\n', position - 1) + 1;
 
@@ -90,12 +107,19 @@ internal sealed class TextBuffer
             && char.IsLetter(Text, position - 1) && char.IsLetter(Text, position + 1);
     }
 
-    private IEnumerable<int> Boundaries()
+    private int[] Boundaries()
     {
-        for (int i = 0; i < Text.Length; i = Next(i)) yield return i;
-        yield return Text.Length;
+        Scans++;
+        var found = new List<int>();
+        for (int i = 0; i < Text.Length; i += StringInfo.GetNextTextElementLength(Text, i)) found.Add(i);
+        found.Add(Text.Length);
+        return [.. found];
     }
 
     /// <summary>The first boundary at or after a position.</summary>
-    private int Snap(int position) => Boundaries().First(b => b >= position);
+    private int Snap(int position)
+    {
+        int at = Array.BinarySearch(_boundaries, position);
+        return at >= 0 ? position : _boundaries[~at];
+    }
 }

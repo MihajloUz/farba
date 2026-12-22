@@ -191,55 +191,67 @@ public sealed class GradientTool(ToolContext context) : ITool
         var mode = context.BlendMode;
         bool overwrite = context.Overwrite, whole = selection.IsEmpty;
         // An opaque gradient replaces what is under it, so it can be written straight down.
-        bool solid = whole && !fade && (overwrite || (first.A == 255 && last.A == 255 && mode == BlendMode.Normal));
+        bool solid = !fade && (overwrite || (first.A == 255 && last.A == 255 && mode == BlendMode.Normal));
 
-        // The common cases over the whole layer get their own loops below.
-        bool over = whole && !fade && !solid && !overwrite && mode == BlendMode.Normal;
+        // The common cases have their own loops, for runs of fully selected pixels.
+        bool over = !fade && !solid && !overwrite && mode == BlendMode.Normal;
         var prepared = over ? Array.ConvertAll(ramp, Prepare) : [];
 
         var target = edit.Target;
         Parallel.For(area.Y, area.Y + area.Height, () => new int[area.Width], (y, _, places) =>
         {
+            field.Row(y, area.X, places);
             var row = target.Row(y).Slice(area.X, area.Width);
             var before = original.Row(y).Slice(area.X, area.Width);
-            field.Row(y, area.X, places);
-            if (over)
-            {
+            if (whole) Full(row, before, places);
+            else
+                for (int i = 0; i < row.Length;)
+                {
+                    byte coverage = selection.Coverage(area.X + i, y);
+                    if (coverage != 255)
+                    {
+                        row[i] = coverage == 0 ? before[i] : One(before[i], ramp[places[i]], coverage);
+                        i++;
+                        continue;
+                    }
+                    int end = i + 1;
+                    while (end < row.Length && selection.Coverage(area.X + end, y) == 255) end++;
+                    Full(row[i..end], before[i..end], places.AsSpan(i, end - i));
+                    i = end;
+                }
+            return places;
+        }, _ => { });
+
+        void Full(Span<Bgra> row, ReadOnlySpan<Bgra> before, ReadOnlySpan<int> places)
+        {
+            // A local: reading a captured variable for every pixel is slow.
+            var colors = ramp;
+            if (solid)
+                for (int i = 0; i < row.Length; i++) row[i] = colors[places[i]];
+            else if (over)
                 Over(row, before, places, prepared, ramp);
-                return places;
-            }
-            if (fade && whole)
-            {
+            else if (fade)
                 for (int i = 0; i < row.Length; i++)
                 {
                     var p = before[i];
-                    row[i] = p with { A = (byte)((p.A * ramp[places[i]].A + 127) / 255) };
+                    row[i] = p with { A = (byte)((p.A * colors[places[i]].A + 127) / 255) };
                 }
-                return places;
-            }
-            for (int i = 0; i < row.Length; i++)
+            else
+                for (int i = 0; i < row.Length; i++) row[i] = One(before[i], ramp[places[i]], 255);
+        }
+
+        Bgra One(Bgra under, Bgra color, byte coverage)
+        {
+            if (fade)
             {
-                var color = ramp[places[i]];
-                if (solid)
-                {
-                    row[i] = color;
-                    continue;
-                }
-                byte coverage = whole ? (byte)255 : selection.Coverage(area.X + i, y);
-                var under = before[i];
-                if (coverage == 0) row[i] = under;
-                else if (fade)
-                {
-                    // The ramp holds how much of the layer's own alpha is kept.
-                    int keep = 255 - (255 - color.A) * coverage / 255;
-                    row[i] = under with { A = (byte)((under.A * keep + 127) / 255) };
-                }
-                else if (overwrite) row[i] = PixelMath.Mix(under, color, coverage / 255f);
-                else if (mode == BlendMode.Normal && under.A == 255) row[i] = OverOpaque(under, color, coverage);
-                else row[i] = Blending.Blend(under, color, mode, coverage);
+                // The ramp holds how much of the layer's own alpha is kept.
+                int keep = 255 - (255 - color.A) * coverage / 255;
+                return under with { A = (byte)((under.A * keep + 127) / 255) };
             }
-            return places;
-        }, _ => { });
+            return overwrite
+                ? PixelMath.Mix(under, color, coverage / 255f)
+                : Blending.Blend(under, color, mode, coverage);
+        }
     }
 
     /// <summary>A color's share of a blend, with blue and red side by side in one number.</summary>
@@ -247,7 +259,7 @@ public sealed class GradientTool(ToolContext context) : ITool
         ((uint)(color.B | color.R << 16) * color.A, (uint)color.G * color.A, 255u - color.A);
 
     private static void Over(
-        Span<Bgra> row, ReadOnlySpan<Bgra> before, int[] places,
+        Span<Bgra> row, ReadOnlySpan<Bgra> before, ReadOnlySpan<int> places,
         (uint BlueRed, uint Green, uint Under)[] prepared, Bgra[] ramp)
     {
         var below = MemoryMarshal.Cast<Bgra, uint>(before);
@@ -268,17 +280,6 @@ public sealed class GradientTool(ToolContext context) : ITool
             g = (g + (g >> 8)) >> 8;
             into[i] = 0xFF000000u | rb | g << 8;
         }
-    }
-
-    /// <summary><see cref="Blending.Blend"/> in normal mode over an opaque pixel, much faster.</summary>
-    private static Bgra OverOpaque(Bgra under, Bgra color, int coverage)
-    {
-        int alpha = (color.A * coverage + 127) / 255, rest = 255 - alpha;
-        return new Bgra(
-            (byte)((color.B * alpha + under.B * rest + 127) / 255),
-            (byte)((color.G * alpha + under.G * rest + 127) / 255),
-            (byte)((color.R * alpha + under.R * rest + 127) / 255),
-            255);
     }
 
     /// <summary>The colors in equal steps, mixed with alpha multiplied in.</summary>

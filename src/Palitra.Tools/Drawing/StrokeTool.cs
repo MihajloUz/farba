@@ -24,8 +24,14 @@ public abstract class StrokeTool : ITool
     /// <summary>True during the first segment of a stroke.</summary>
     private protected bool IsStart { get; private set; }
 
-    /// <summary>Returns how this stroke changes a pixel at a strength from 0 to 1.</summary>
-    private protected abstract Func<Bgra, float, Bgra> Paint(bool secondary);
+    /// <summary>Returns how the stroke starting here changes a pixel at a strength from 0 to 1.</summary>
+    private protected abstract PixelPaint Paint(ToolInput press, StrokeBuffer buffer);
+
+    /// <summary>Called when a stroke is committed or cancelled.</summary>
+    private protected virtual void Ended() { }
+
+    /// <summary>False when this press is not the start of a stroke.</summary>
+    private protected virtual bool Starts(ToolInput press) => true;
 
     /// <summary>Whether the path smoothing setting applies to this tool.</summary>
     private protected virtual bool CanSmooth => false;
@@ -35,10 +41,11 @@ public abstract class StrokeTool : ITool
 
     public void PointerDown(ToolInput input)
     {
-        if (_edit is not null) return;
+        if (_edit is not null || !Starts(input)) return;
         var document = Context.Document;
         _edit = document.BeginEdit(EntryName);
-        _buffer = new StrokeBuffer(_edit.Target, document.Selection.Coverage, Paint(input.Secondary));
+        _buffer = new StrokeBuffer(_edit.Target, document.Selection.Coverage);
+        _buffer.Paint = Paint(input, _buffer);
         _last = _drawnTo = PointOf(input);
         IsStart = true;
         Segment(_edit, _buffer, _last, _last);
@@ -91,11 +98,14 @@ public abstract class StrokeTool : ITool
         }
     }
 
-    /// <summary>Commits the stroke drawn so far, also when the button is still down.</summary>
+    /// <summary>
+    /// Commits the stroke drawn so far, also when the button is still down. A stroke that
+    /// changed no pixel leaves no step, so it does not cost the steps that could be redone.
+    /// </summary>
     public void Finish()
     {
         if (_edit is not null && _drawnTo != _last) Segment(_edit, _buffer!, _drawnTo, _last);
-        _edit?.Commit();
+        if (_buffer?.Changed() == true) _edit!.Commit();
         End();
     }
 
@@ -106,5 +116,6 @@ public abstract class StrokeTool : ITool
         _edit?.Dispose();
         _edit = null;
         _buffer = null;
+        Ended();
     }
 }

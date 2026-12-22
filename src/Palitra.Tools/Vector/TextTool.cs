@@ -33,6 +33,9 @@ public sealed class TextTool(ToolContext context) : ITextTool
     public static IReadOnlyList<string> FontFamilies { get; } =
         [.. SKFontManager.Default.FontFamilies.Distinct().Order(StringComparer.CurrentCultureIgnoreCase)];
 
+    internal int FontSearches => _fonts.Searches;
+    internal int TextScans => _block?.Buffer.Scans ?? 0;
+
     public string Id => "text";
     public bool IsEditing => _block is not null;
     public bool HasLiveEdit => IsEditing;
@@ -246,7 +249,11 @@ public sealed class TextTool(ToolContext context) : ITextTool
                 {
                     float baseline = MathF.Round(line.Top + layout.Ascent);
                     foreach (var c in line.Clusters)
+                    {
                         canvas.DrawText(c.Text, c.X, baseline, c.Font, pen);
+                        foreach (var mark in c.Marks)
+                            canvas.DrawText(mark.Text, c.X + mark.X, baseline + mark.Y, c.Font, pen);
+                    }
                     if (line.Width == 0) continue;
                     if (underline)
                         canvas.DrawRect(line.Left, baseline + thickness, line.Width, thickness, pen);

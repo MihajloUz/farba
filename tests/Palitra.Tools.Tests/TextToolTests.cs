@@ -317,22 +317,17 @@ public class TextToolTests
         Assert.StartsWith("a", Text());
     }
 
-    // Looking a fallback font up for every character took over 300 ms a key here.
+    // Searching the installed fonts for every character took over 300 ms a key here.
     [Fact]
-    public void Typing_in_a_long_text_that_needs_another_font_stays_quick()
+    public void Another_font_is_searched_for_once_per_character_not_once_per_key()
     {
         Start(string.Concat(Enumerable.Repeat("中文字体测试换行好的\n", 50)));
-        var clock = new System.Diagnostics.Stopwatch();
-        var times = new List<double>();
-        for (int i = 0; i < 7; i++)
-        {
-            clock.Restart();
-            _tool.TypeText("中");
-            times.Add(clock.Elapsed.TotalMilliseconds);
-        }
-        times.Sort();
+        int searches = _tool.FontSearches;
 
-        Assert.True(times[3] < 150, $"{times[3]:F0} ms a key");
+        for (int i = 0; i < 7; i++) _tool.TypeText("中");
+
+        Assert.InRange(searches, 0, 10);
+        Assert.Equal(searches, _tool.FontSearches);
     }
 
     [Fact]
@@ -358,5 +353,73 @@ public class TextToolTests
         _tool.Cancel();
 
         Assert.Equal(withOne, _canvas.Pixels());
+    }
+
+    // With an emoji font the tone has a glyph of its own, a colored square.
+    [Fact]
+    public void A_skin_tone_is_left_off_even_when_the_font_has_it()
+    {
+        var family = TextTool.FontFamilies.FirstOrDefault(f =>
+        {
+            using var face = SkiaSharp.SKTypeface.FromFamilyName(f);
+            using var font = new SkiaSharp.SKFont(face);
+            return font.ContainsGlyph(0x1F44D) && font.ContainsGlyph(0x1F3FD);
+        });
+        Assert.SkipWhen(family is null, "no installed font has emoji skin tones");
+        _canvas.Context.FontFamily = family!;
+        Bgra[] Render(string s)
+        {
+            Start(s + "a");
+            var pixels = _canvas.Pixels();
+            _tool.Cancel();
+            return pixels;
+        }
+
+        Assert.Equal(Render("\U0001F44D"), Render("\U0001F44D\U0001F3FD"));
+    }
+
+    // Stress marks, common in Ukrainian dictionaries, have no combined letter.
+    [Theory]
+    [InlineData("\u0430")] // small а
+    [InlineData("\u043E")] // small о
+    [InlineData("\u0410")] // capital А
+    [InlineData("\u0423")] // capital У
+    public void A_stress_mark_sits_above_the_middle_of_its_letter(string letter)
+    {
+        _canvas.Context.FontSize = 60;
+        List<(int X, int Y)> Ink(string s)
+        {
+            Click(100, 70);
+            _tool.TypeText(s);
+            var found = new List<(int, int)>();
+            for (int y = 0; y < 120; y++)
+                for (int x = 0; x < 300; x++)
+                    if (_canvas.Surface[x, y].A > 96) found.Add((x, y));
+            _tool.Cancel();
+            return found;
+        }
+
+        var bare = Ink(letter);
+        var mark = Ink(letter + "\u0301").Except(bare).ToList();
+
+        Assert.NotEmpty(mark);
+        double middle = (bare.Min(p => p.X) + bare.Max(p => p.X)) / 2.0;
+        Assert.InRange((mark.Min(p => p.X) + mark.Max(p => p.X)) / 2.0, middle - 5, middle + 5);
+        Assert.True(mark.Max(p => p.Y) < bare.Min(p => p.Y), "the mark runs into the letter");
+    }
+
+    // Each step back used to read the text from its start: seconds in a very long word.
+    [Fact]
+    public void Word_jumps_do_not_read_the_text_again()
+    {
+        Start(new string('a', 8000));
+        int scans = _tool.TextScans;
+
+        Key(TextKey.Left, ctrl: true);
+        Key(TextKey.Right, ctrl: true);
+        Key(TextKey.Left, ctrl: true, shift: true);
+
+        Assert.Equal(scans, _tool.TextScans);
+        Assert.Equal(8000, _tool.SelectedText.Length);
     }
 }

@@ -14,6 +14,9 @@ internal sealed class FontCache
     private readonly Dictionary<(string Family, int Weight, SKFontStyleSlant Slant), SKTypeface> _faces = [];
     private string _family = "";
 
+    /// <summary>How often the installed fonts have been searched.</summary>
+    public int Searches { get; private set; }
+
     /// <summary>The named family, or the system default when it is not installed.</summary>
     public SKTypeface Chosen(string family, SKFontStyle style)
     {
@@ -37,6 +40,7 @@ internal sealed class FontCache
     {
         var key = (rune, style.Weight, style.Slant);
         if (_fallbacks.TryGetValue(key, out var face)) return face;
+        Searches++;
         face = SKFontManager.Default.MatchCharacter(null, style, null, rune);
         return _fallbacks[key] = face is null ? null : Shared(face);
     }

@@ -216,4 +216,60 @@ public class GradientToolTests
         Assert.False(_canvas.Document.IsDirty);
         Assert.False(_canvas.Document.History.CanUndo);
     }
+
+    // Fully selected runs take faster loops than their partly selected neighbors.
+    [Theory]
+    [InlineData(GradientChannel.Color, 255)]
+    [InlineData(GradientChannel.Color, 130)]
+    [InlineData(GradientChannel.Transparency, 130)]
+    public void Runs_of_full_partial_and_no_coverage_match_the_unselected_result(
+        GradientChannel channel, int alpha)
+    {
+        for (int y = 0; y < 101; y++)
+            for (int x = 0; x < 101; x++)
+                _canvas.Surface[x, y] = new Bgra((byte)(x * 2), (byte)y, 90, (byte)(x % 30 < 5 ? 0 : x % 30 < 10 ? 99 : 255));
+        var before = _canvas.Pixels();
+        _canvas.Context.GradientChannel = channel;
+        _canvas.Context.Primary = new Bgra(10, 200, 30, (byte)alpha);
+        _canvas.Context.Secondary = new Bgra(250, 5, 100, (byte)alpha);
+        Drag(0, 0, 100, 60);
+        var whole = _canvas.Pixels();
+        _tool.Cancel();
+
+        static byte Cover(int x, int y) => ((x + y) % 23) switch { < 9 => 255, < 12 => 0, < 13 => 77, < 17 => 255, _ => 0 };
+        _canvas.Select(Cover);
+        Drag(0, 0, 100, 60);
+
+        var selected = _canvas.Pixels();
+        for (int i = 0; i < selected.Length; i++)
+        {
+            byte cover = Cover(i % 101, i / 101);
+            if (cover == 255) Assert.Equal(whole[i], selected[i]);
+            if (cover == 0) Assert.Equal(before[i], selected[i]);
+        }
+    }
+
+    [Fact]
+    public void A_mirrored_spiral_has_no_hard_edge_where_the_turn_starts_over()
+    {
+        _canvas.Context.GradientShape = GradientShape.Spiral;
+        _canvas.Context.GradientRepeat = GradientRepeat.Mirror;
+
+        Drag(50.5, 50.5, 90.5, 50.5);
+
+        // The rows just above and below the line to the end.
+        for (int x = 70; x < 101; x++) Assert.InRange(Gray(x, 49) - Gray(x, 51), -20, 20);
+    }
+
+    [Fact]
+    public void A_wrapped_conical_gradient_has_no_line_opposite_the_drag()
+    {
+        _canvas.Context.GradientShape = GradientShape.Conical;
+        _canvas.Context.GradientRepeat = GradientRepeat.Wrap;
+
+        Drag(50.5, 50.5, 90.5, 50.5);
+
+        // Pixel centres lie exactly on the ray to the left, where the sweep ends.
+        for (int x = 0; x < 50; x++) Assert.Equal(255, Gray(x, 50));
+    }
 }

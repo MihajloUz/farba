@@ -7,8 +7,11 @@ public sealed class BrushTool(ToolContext context) : StrokeTool(context)
     public override string Id => "brush";
     private protected override string EntryName => "Brush";
 
-    private protected override Func<Bgra, float, Bgra> Paint(bool secondary) =>
-        ColorPaint.For(Context, secondary);
+    private protected override PixelPaint Paint(ToolInput press, StrokeBuffer buffer)
+    {
+        var paint = ColorPaint.For(Context, press.Secondary);
+        return (_, _, under, strength) => paint(under, strength);
+    }
 
     /// <summary>Spacing up to this is drawn as one continuous shape.</summary>
     private const double Continuous = 0.15;

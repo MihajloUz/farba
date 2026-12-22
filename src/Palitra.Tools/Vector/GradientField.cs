@@ -46,6 +46,9 @@ internal readonly struct GradientField
     {
         var along = px * _ux + py * _uy;
         var across = py * _ux - px * _uy;
+        // Mirrored, the colors go there and back every two steps, so a full turn must
+        // cover two for the ends to meet.
+        float winding = _repeat == GradientRepeat.Mirror ? 2 : 1;
         var t = _shape switch
         {
             GradientShape.Linear => along,
@@ -53,10 +56,13 @@ internal readonly struct GradientField
             GradientShape.Diamond => Vectors.Abs(along) + Vectors.Abs(across),
             GradientShape.Radial => Vectors.SquareRoot(along * along + across * across),
             GradientShape.Conical => Vectors.Abs(Angle(across, along)) * (1 / MathF.PI),
-            GradientShape.Spiral => Vectors.SquareRoot(along * along + across * across) + Turn(across, along),
-            _ => Vectors.SquareRoot(along * along + across * across) + Turn(-across, along),
+            GradientShape.Spiral => Vectors.SquareRoot(along * along + across * across) + Turn(across, along) * winding,
+            _ => Vectors.SquareRoot(along * along + across * across) + Turn(-across, along) * winding,
         };
-        t = _repeat switch
+        // A conical sweep never leaves the ramp, and wrapping would turn its very end
+        // back into its start.
+        var repeat = _shape == GradientShape.Conical ? GradientRepeat.None : _repeat;
+        t = repeat switch
         {
             GradientRepeat.Wrap => t - Vectors.Floor(t),
             GradientRepeat.Mirror =>
