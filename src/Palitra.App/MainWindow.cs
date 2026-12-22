@@ -67,6 +67,7 @@ public sealed partial class MainWindow : Window
         Canvas.ViewChanged += RefreshZoom;
         Context.SettingsChanged += Canvas.InvalidateVisual;
         Canvas.StrokeEnded += AfterStroke;
+        Canvas.ToolUsed += UpdateRedo;
         Canvas.ToolFailed += e => Guard(() => _dialogs.ShowError($"The tool stopped with an error. {e.Message}"));
         Context.SettingsChanged += RefreshSoon;
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Bubble);
@@ -95,6 +96,16 @@ public sealed partial class MainWindow : Window
     public ToolContext Context { get; }
     public string ToolId { get; private set; } = "";
     public int TabCount => _tabs.Count;
+    /// <summary>The menu item, tool bar button and History button that redo.</summary>
+    public IReadOnlyList<Control> RedoControls => _redoControls;
+
+    private readonly List<Control> _redoControls = [];
+
+    /// <summary>The engine would cancel an open edit under the tool, so redo waits for it to end.</summary>
+    private void UpdateRedo()
+    {
+        foreach (var control in _redoControls) control.IsEnabled = !Canvas.EditOpen;
+    }
     public IEnumerable<string> CommandIds => _commands.Keys;
     public IReadOnlyList<ImageTab> Tabs => _tabs;
     public IReadOnlyList<Control> TabCards => _tabStrip.Children;
@@ -147,6 +158,7 @@ public sealed partial class MainWindow : Window
         var command = _commands[id];
         var item = new MenuItem { Header = command.Title, InputGesture = command.Keys.FirstOrDefault() };
         item.Click += (_, _) => Run(id);
+        if (id == "edit.redo") _redoControls.Add(item);
         return item;
     }
 
@@ -216,7 +228,9 @@ public sealed partial class MainWindow : Window
             var command = _commands[id];
             var tip = command.Title.Replace("_", "").TrimEnd('…');
             if (command.Keys.Length > 0) tip += $" ({command.Keys[0]})";
-            row.Children.Add(Icons.Button(icon, tip, () => Run(id)));
+            var button = Icons.Button(icon, tip, () => Run(id));
+            if (id == "edit.redo") _redoControls.Add(button);
+            row.Children.Add(button);
         }
         return row;
     }
@@ -371,8 +385,9 @@ public sealed partial class MainWindow : Window
         CommandRan?.Invoke(id);
         // A tool must not touch its edit after the document changed under it, so the edit is
         // committed first. Undo drops it instead, and Deselect decides for itself.
-        // A stroke in progress is always committed first.
-        if (id is not ("edit.undo" or "edit.deselect") && (Canvas.Stroking || !LeavesEditOpen.Contains(id)))
+        // A stroke in progress is always committed first. Redo must not commit: that would
+        // throw away the very steps it is meant to bring back.
+        if (id is not ("edit.undo" or "edit.redo" or "edit.deselect") && (Canvas.Stroking || !LeavesEditOpen.Contains(id)))
             Canvas.FinishEdit();
         return command.Run();
     }
@@ -574,6 +589,7 @@ public sealed partial class MainWindow : Window
         RefreshLayers();
         RefreshColors();
         RefreshZoom();
+        UpdateRedo();
         foreach (var (id, button) in _toolButtons) button.IsChecked = id == ToolId;
         _hint.Text = ToolCatalog.Get(ToolId).Hint;
         FinishButton.IsVisible = Canvas.Tool?.HasLiveEdit == true;

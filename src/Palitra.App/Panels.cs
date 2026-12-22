@@ -44,14 +44,12 @@ public sealed partial class MainWindow
 
     private Control HistoryBody()
     {
+        var redo = Icons.Button("redo", "Redo", () => Run("edit.redo"), 14);
+        _redoControls.Add(redo);
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children =
-            {
-                Icons.Button("undo", "Undo", () => Run("edit.undo"), 14),
-                Icons.Button("redo", "Redo", () => Run("edit.redo"), 14),
-            },
+            Children = { Icons.Button("undo", "Undo", () => Run("edit.undo"), 14), redo },
         };
         DockPanel.SetDock(buttons, Dock.Bottom);
         return new DockPanel
@@ -78,7 +76,8 @@ public sealed partial class MainWindow
                 Opacity = target > position ? .45 : 1,
             };
             if (target == position) row.Paint(Button.BackgroundProperty, "Selected");
-            row.Click += (_, _) => Act(() => JumpTo(target));
+            // Not through Act: finishing first would clear the undone steps before the rule is applied.
+            row.Click += (_, _) => { if (!_busy) Guard(() => JumpTo(target)); };
             _historyList.Children.Add(row);
         }
     }
@@ -86,6 +85,12 @@ public sealed partial class MainWindow
     private Task JumpTo(int target)
     {
         var history = ActiveDocument.History;
+        if (Canvas.EditOpen)
+        {
+            // Forward would cancel the edit under the tool. The current row is already where we are.
+            if (target >= history.Position) return Task.CompletedTask;
+            Canvas.FinishEdit();
+        }
         while (history.Position > target && history.CanUndo) history.Undo();
         while (history.Position < target && history.CanRedo) history.Redo();
         return Task.CompletedTask;

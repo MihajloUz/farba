@@ -34,6 +34,10 @@ public sealed class CanvasView : Control
     public event Action<Point?>? PointerAt;
     public event Action? ViewChanged;
     public event Action? StrokeEnded;
+    /// <summary>Raised after each call into the tool.</summary>
+    public event Action? ToolUsed;
+    /// <summary>A stroke, or an edit that can still be adjusted.</summary>
+    public bool EditOpen => Stroking || Tool?.HasLiveEdit == true;
     public event Action<Exception>? ToolFailed;
 
     /// <summary>An error in a tool must not close the app and lose the open images.</summary>
@@ -51,6 +55,7 @@ public sealed class CanvasView : Control
             catch (Exception) { /* The first error is the one to report. */ }
             ToolFailed?.Invoke(e);
         }
+        ToolUsed?.Invoke();
         InvalidateVisual();
     }
 

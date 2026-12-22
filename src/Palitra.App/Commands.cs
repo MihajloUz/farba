@@ -171,7 +171,7 @@ public sealed partial class MainWindow
         // Undo during a stroke or live edit only drops that edit.
         if (undo && Canvas.CancelEdit()) return Task.CompletedTask;
         if (undo) ActiveDocument.History.Undo();
-        else ActiveDocument.History.Redo();
+        else if (!Canvas.EditOpen) ActiveDocument.History.Redo();
         return Task.CompletedTask;
     }
 

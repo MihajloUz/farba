@@ -43,7 +43,7 @@ public class LiveEditTests
             var rig = new Rig(tool);
             rig.Window.Run(id);
             Dispatcher.UIThread.RunJobs();
-            string[] expected = Harmless.Contains(id) ? [] : id == "edit.undo" ? ["cancel"] : ["finish"];
+            string[] expected = Harmless.Contains(id) ? [] : id == "edit.undo" ? ["cancel"] : id == "edit.redo" ? [] : ["finish"];
             if (!expected.SequenceEqual(tool.Events)) wrong.Add($"{id}: {string.Join(',', tool.Events)}");
         }
         Assert.Empty(wrong);
