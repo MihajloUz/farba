@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -21,10 +22,12 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, FloatingPanel> _panels = [];
     private readonly Dictionary<string, ITool?> _toolInstances = [];
     private readonly StackPanel _tabStrip = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly WrapPanel _options = new() { VerticalAlignment = VerticalAlignment.Top, ItemHeight = 34 };
+    private readonly WrapPanel _options = new() { VerticalAlignment = VerticalAlignment.Top };
+    /// <summary>The active options, on top of an invisible copy of every tool's.</summary>
+    private readonly Grid _optionsArea = new();
     private readonly ComboBox _toolList = new()
     {
-        Width = 180, FontSize = 12, Margin = new Thickness(0, 1, 12, 0), VerticalAlignment = VerticalAlignment.Top,
+        Width = 180, FontSize = 12, Margin = new Thickness(0, 0, 12, 0),
     };
     private readonly TextBlock _hint = Status();
 
@@ -32,7 +35,6 @@ public sealed partial class MainWindow : Window
     public Button FinishButton { get; } = new()
     {
         Content = "Finish", FontSize = 12, Focusable = false, IsVisible = false, Margin = new Thickness(0, 1, 12, 0),
-        VerticalAlignment = VerticalAlignment.Top,
     };
     private readonly TextBlock _size = Status();
     private readonly TextBlock _position = Status();
@@ -113,6 +115,18 @@ public sealed partial class MainWindow : Window
         foreach (var control in _redoControls) control.IsEnabled = !Canvas.EditOpen;
     }
     public string AngleText => _angle.Text ?? "";
+    /// <summary>The active tool's settings.</summary>
+    public IReadOnlyList<Control> OptionControls => [.. _options.Children];
+    public Control OptionsBar { get; private set; } = null!;
+
+    public void SetOptionTextSize(double size)
+    {
+        foreach (var control in _options.GetVisualDescendants().OfType<Control>())
+        {
+            if (control is TextBlock text) text.FontSize = size;
+            if (control is Avalonia.Controls.Primitives.TemplatedControl templated) templated.FontSize = size;
+        }
+    }
     public IEnumerable<string> CommandIds => _commands.Keys;
     public IReadOnlyList<ImageTab> Tabs => _tabs;
     public IReadOnlyList<Control> TabCards => _tabStrip.Children;
@@ -257,11 +271,16 @@ public sealed partial class MainWindow : Window
         };
         ToolTip.SetTip(FinishButton, "Finish the current edit (Enter)");
         FinishButton.Click += (_, _) => Run("tool.finish");
-        DockPanel.SetDock(FinishButton, Dock.Right);
-        return new Border
+        // The button's room is always taken, so that showing it does not rewrap the options.
+        var finish = new Border { Width = 72, Child = FinishButton, VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(finish, Dock.Right);
+        _optionsArea.Children.Add(_options);
+        // Built after the first frame, to keep it out of the startup time.
+        Dispatcher.UIThread.Post(ReserveOptionRoom, DispatcherPriority.Background);
+        return OptionsBar = new Border
         {
-            Height = 76, ClipToBounds = true, Padding = new Thickness(8, 3), BorderThickness = new Thickness(0, 1),
-            Child = new DockPanel { Children = { _toolList, FinishButton, _options } },
+            MinHeight = 76, Padding = new Thickness(8, 3), BorderThickness = new Thickness(0, 1),
+            Child = new DockPanel { Children = { Cell(_toolList), finish, _optionsArea } },
         }.Paint(Border.BorderBrushProperty, "Line");
     }
 
@@ -621,7 +640,31 @@ public sealed partial class MainWindow : Window
         _toolList.SelectedIndex = Array.FindIndex(ToolCatalog.All, t => t.Id == ToolId);
         _syncing = false;
         _options.Children.Clear();
-        _options.Children.AddRange(ToolOptions.For(ToolId, Context, () => Dispatcher.UIThread.Post(RefreshOptions)));
+        _options.Children.AddRange(ToolOptions.For(ToolId, Context, () => Dispatcher.UIThread.Post(RefreshOptions))
+            .Select(Cell));
+    }
+
+    private static Control Cell(Control item)
+    {
+        item.VerticalAlignment = VerticalAlignment.Center;
+        return new Border { MinHeight = 34, Child = item, VerticalAlignment = VerticalAlignment.Top };
+    }
+
+    /// <summary>
+    /// Makes the bar as tall as the longest set of options needs at this width and text size,
+    /// so that all of them show and switching tools does not move the canvas.
+    /// </summary>
+    private void ReserveOptionRoom()
+    {
+        foreach (var tool in ToolCatalog.All)
+        {
+            var room = new WrapPanel
+            {
+                VerticalAlignment = VerticalAlignment.Top, Opacity = 0, IsHitTestVisible = false, IsEnabled = false,
+            };
+            room.Children.AddRange(ToolOptions.For(tool.Id, Context, () => { }).Select(Cell));
+            _optionsArea.Children.Insert(0, room);
+        }
     }
 
     private void RefreshZoom()
