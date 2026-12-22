@@ -11,11 +11,8 @@ public sealed class PencilTool(
     public override string Id => "pencil";
     private protected override string EntryName => "Pencil";
 
-    private protected override Func<Bgra, float, Bgra> Paint(bool secondary)
-    {
-        var color = secondary ? Context.Secondary : Context.Primary;
-        return (under, strength) => PixelMath.Over(under, color, strength);
-    }
+    private protected override Func<Bgra, float, Bgra> Paint(bool secondary) =>
+        ColorPaint.For(Context, secondary);
 
     private protected override void Segment(
         IEditTransaction edit, StrokeBuffer buffer, double x0, double y0, double x1, double y1)
