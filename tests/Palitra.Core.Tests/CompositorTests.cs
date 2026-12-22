@@ -65,17 +65,29 @@ public class CompositorTests
     }
 
     [Fact]
-    public void Only_the_requested_area_is_written()
+    public void The_area_is_written_to_the_top_left_of_the_target()
     {
         var d = new Document(300, 300);
-        Fill(d.Layers[0].Surface, Red);
-        var target = new Surface(300, 300);
-        Compositor.Render(d, new RectI(10, 10, 280, 280), target);
-        Assert.Equal(default, target[9, 10]);
-        Assert.Equal(Red, target[10, 10]);
-        Assert.Equal(Red, target[289, 289]);
-        Assert.Equal(default, target[290, 289]);
-        Compositor.Render(d, new RectI(-5, -5, 1000, 1000), target);
-        Assert.Equal(Red, target[299, 299]);
+        Pattern(d.Layers[0].Surface);
+        var target = new Surface(281, 281);
+        Compositor.Render(d, new RectI(10, 12, 280, 280), target);
+        Assert.Equal(d.Layers[0].Surface[10, 12], target[0, 0]);
+        Assert.Equal(d.Layers[0].Surface[289, 291], target[279, 279]);
+        Assert.Equal(default, target[280, 279]);
+        Assert.Equal(default, target[279, 280]);
+
+        var one = new Surface(1, 1);
+        Compositor.Render(d, new RectI(299, 299, 1, 1), one);
+        Assert.Equal(d.Layers[0].Surface[299, 299], one[0, 0]);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 11, 10)]
+    [InlineData(-1, 0, 5, 5)]
+    [InlineData(96, 0, 5, 5)]
+    public void A_small_target_or_an_area_off_the_canvas_is_refused(int x, int y, int w, int h)
+    {
+        var d = new Document(100, 100);
+        Assert.Throws<ArgumentException>(() => Compositor.Render(d, new RectI(x, y, w, h), new Surface(10, 10)));
     }
 }
