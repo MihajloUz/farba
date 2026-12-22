@@ -4,10 +4,10 @@ using Palitra.Core;
 namespace Palitra.Tools.Drawing;
 
 /// <summary>
-/// Paints the area a round tip passes over between two points. Coverage comes from the
+/// Paints the area a round or square tip passes over between two points. Coverage comes from the
 /// distance to the line segment, so fast pointer movement leaves no gaps.
 /// </summary>
-internal static class RoundTip
+internal static class Tip
 {
     private const int BandHeight = 64;
 
@@ -16,8 +16,9 @@ internal static class RoundTip
         double x0, double y0, double x1, double y1)
     {
         double radius = Math.Max(context.BrushSize, 1) / 2;
-        // A smaller hard tip could pass between pixel centers and leave holes.
-        if (!context.Antialias) radius = Math.Max(radius, 0.7072);
+        bool square = context.BrushTip == BrushTip.Square;
+        // A smaller hard round tip could pass between pixel centers and leave holes.
+        if (!context.Antialias && !square) radius = Math.Max(radius, 0.7072);
         double hardness = Math.Clamp(context.Hardness, 0, 1);
         double outer = context.Antialias ? radius + 0.5 : radius;
         double inner = radius * hardness;
@@ -55,11 +56,20 @@ internal static class RoundTip
                     for (int x = from; x < to; x++)
                     {
                         double px = x + 0.5;
-                        double t = lengthSquared == 0
-                            ? 0
-                            : Math.Clamp(((px - x0) * dx + (py - y0) * dy) / lengthSquared, 0, 1);
-                        double ex = px - x0 - t * dx, ey = py - y0 - t * dy;
-                        double squared = ex * ex + ey * ey;
+                        double squared;
+                        if (square)
+                        {
+                            double d = SquareDistance(px - x0, py - y0, dx, dy);
+                            squared = d * d;
+                        }
+                        else
+                        {
+                            double t = lengthSquared == 0
+                                ? 0
+                                : Math.Clamp(((px - x0) * dx + (py - y0) * dy) / lengthSquared, 0, 1);
+                            double ex = px - x0 - t * dx, ey = py - y0 - t * dy;
+                            squared = ex * ex + ey * ey;
+                        }
                         scratch[x - from] =
                             squared > outer * outer ? (byte)0 :
                             squared <= inner * inner ? (byte)255 :
@@ -72,6 +82,24 @@ internal static class RoundTip
             bandTop = bandEnd;
         }
         ArrayPool<byte>.Shared.Return(scratch);
+    }
+
+    /// <summary>
+    /// Distance to the segment when "distance" is the larger of the two axis offsets, which
+    /// makes the tip a square. The minimum lies at an end or where one of the offsets is zero
+    /// or both are equal.
+    /// </summary>
+    private static double SquareDistance(double a, double b, double dx, double dy)
+    {
+        double At(double t)
+        {
+            t = double.IsFinite(t) ? Math.Clamp(t, 0, 1) : 0;
+            return Math.Max(Math.Abs(a - t * dx), Math.Abs(b - t * dy));
+        }
+
+        double best = Math.Min(At(0), At(1));
+        best = Math.Min(best, Math.Min(At(a / dx), At(b / dy)));
+        return Math.Min(best, Math.Min(At((a - b) / (dx - dy)), At((a + b) / (dx + dy))));
     }
 
     private static byte Falloff(double distance, double inner, double outer, bool antialias)

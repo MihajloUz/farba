@@ -23,7 +23,7 @@ public sealed class BrushTool(
     {
         if (Context.Spacing <= Continuous)
         {
-            RoundTip.Sweep(edit, buffer, Context, x0, y0, x1, y1);
+            Tip.Sweep(edit, buffer, Context, x0, y0, x1, y1);
             return;
         }
         double step = Math.Max(1, Context.Spacing * Context.BrushSize);
@@ -34,7 +34,7 @@ public sealed class BrushTool(
         {
             double t = length == 0 ? 0 : _untilStamp / length;
             double x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-            RoundTip.Sweep(edit, buffer, Context, x, y, x, y);
+            Tip.Sweep(edit, buffer, Context, x, y, x, y);
         }
         _untilStamp -= length;
     }

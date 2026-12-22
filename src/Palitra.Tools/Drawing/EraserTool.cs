@@ -25,5 +25,5 @@ public sealed class EraserTool(
 
     private protected override void Segment(
         IEditTransaction edit, StrokeBuffer buffer, double x0, double y0, double x1, double y1) =>
-        RoundTip.Sweep(edit, buffer, Context, x0, y0, x1, y1);
+        Tip.Sweep(edit, buffer, Context, x0, y0, x1, y1);
 }
