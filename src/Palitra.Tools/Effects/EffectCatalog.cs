@@ -6,6 +6,7 @@ public static class EffectCatalog
     public static IReadOnlyList<IEffect> All { get; } =
     [
         new GaussianBlur(),
+        new MotionBlur(),
         new Sharpen(),
     ];
 }

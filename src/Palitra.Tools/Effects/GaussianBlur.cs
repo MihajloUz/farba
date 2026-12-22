@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using Palitra.Core;
 using Palitra.Tools.Adjustments;
@@ -51,7 +50,7 @@ internal sealed class GaussianBlur : IEffect
             var (a, b) = buffers;
             var row = source.Row(top + i);
             for (int x = 0; x < line; x++)
-                a[x] = Premultiply(row[Math.Clamp(area.X - reach + x, 0, source.Width - 1)]);
+                a[x] = Premultiplied.From(row[Math.Clamp(area.X - reach + x, 0, source.Width - 1)]);
             var blurred = kernel.Apply(a, b);
             var into = across[i] = new ulong[width];
             for (int x = 0; x < width; x++) into[x] = Pack(blurred[reach + x]);
@@ -79,27 +78,9 @@ internal sealed class GaussianBlur : IEffect
                 for (int y = 0; y < area.Height; y++)
                 {
                     var row = result.Row(y).Slice(left, count);
-                    for (int c = 0; c < count; c++) row[c] = Unpremultiply(columns[c * column + reach + y]);
+                    for (int c = 0; c < count; c++) row[c] = Premultiplied.ToPixel(columns[c * column + reach + y]);
                 }
             });
-    }
-
-    // Alpha stays 0 to 255; colors become their share of it, also 0 to 255.
-    private static Vector128<float> Premultiply(Bgra p)
-    {
-        float share = p.A / 255f;
-        return Vector128.Create(p.B * share, p.G * share, p.R * share, p.A);
-    }
-
-    private static Bgra Unpremultiply(Vector128<float> v)
-    {
-        float alpha = v.GetElement(3);
-        if (alpha < 0.5f) return default;
-        var scale = Vector128.Create(255f / alpha).WithElement(3, 1f);
-        var whole = Vector128.ConvertToInt32(
-            Vector128.Min(v * scale + Vector128.Create(0.5f), Vector128.Create(255f))).AsUInt32();
-        var words = Vector128.Narrow(whole, whole);
-        return Unsafe.BitCast<uint, Bgra>(Vector128.Narrow(words, words).AsUInt32().ToScalar());
     }
 
     private static ulong Pack(Vector128<float> v)
