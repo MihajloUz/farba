@@ -95,6 +95,8 @@ public sealed partial class MainWindow : Window
     public ToolContext Context { get; }
     public string ToolId { get; private set; } = "";
     public int TabCount => _tabs.Count;
+    public IReadOnlyList<ImageTab> Tabs => _tabs;
+    public IReadOnlyList<Control> TabCards => _tabStrip.Children;
     public Document ActiveDocument => ActiveTab.Document;
 
     /// <summary>Puts a document in the first tab, replacing the blank one. Used for the sample picture.</summary>
@@ -525,7 +527,8 @@ public sealed partial class MainWindow : Window
 
     private void Show(ImageTab tab)
     {
-        if (_active == tab) return;
+        // Only open images can be shown: edits to any other would never be asked about.
+        if (_active == tab || !_tabs.Contains(tab)) return;
         Canvas.FinishEdit();
         _active = tab;
         Context.Document = tab.Document;
@@ -601,6 +604,8 @@ public sealed partial class MainWindow : Window
         foreach (var tab in _tabs)
         {
             var close = Icons.Button("close", "Close", () => Act(() => CloseTab(tab)), 9);
+            // Click bubbles, so without this the card would show the tab that was just closed.
+            close.Click += (_, e) => e.Handled = true;
             var card = new Button
             {
                 Focusable = false, Padding = new Thickness(6, 3), Background = Brushes.Transparent,

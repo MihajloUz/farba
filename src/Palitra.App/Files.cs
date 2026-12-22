@@ -165,6 +165,8 @@ public sealed partial class MainWindow
     private async Task CloseTab(ImageTab tab)
     {
         if (_asking || !_tabs.Contains(tab)) return;
+        // A live edit counts as unsaved work only once it is committed.
+        Canvas.FinishEdit();
         _asking = true;
         try
         {

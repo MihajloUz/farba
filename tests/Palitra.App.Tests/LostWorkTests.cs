@@ -104,8 +104,11 @@ public class LostWorkTests
         Assert.True(window.Canvas.Tool!.HasLiveEdit);
     }
 
-    [Fact]
-    public Task Hiding_a_layer_during_a_live_fill_keeps_the_fill() => Ui.Run(() =>
+    [Theory]
+    [InlineData("color")]
+    [InlineData("tolerance")]
+    [InlineData("arrow")]
+    public Task Hiding_a_layer_during_a_live_fill_keeps_the_fill(string then) => Ui.Run(() =>
     {
         var (window, dialogs, _) = Start();
         LiveFill(window);
@@ -113,7 +116,9 @@ public class LostWorkTests
         var box = window.LayerRows[0].GetLogicalDescendants().OfType<CheckBox>().Single();
         box.IsChecked = false;
         Dispatcher.UIThread.RunJobs();
-        window.Context.Primary = new Bgra(0, 0, 255, 255);
+        if (then == "color") window.Context.Primary = new Bgra(0, 0, 255, 255);
+        if (then == "tolerance") window.Context.Tolerance = 10;
+        if (then == "arrow") Press(window, Key.Right);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Empty(dialogs.Errors);
