@@ -17,17 +17,22 @@ internal sealed class GaussianBlur : IEffect
 
     public string Id => "gaussian-blur";
     public string Name => "Gaussian blur";
+    public string Menu => "Blurs";
     public IReadOnlyList<AdjustmentSetting> Settings { get; } = [new("radius", "Radius", 0, 200, 2, 1)];
     public AdjustmentParameters Defaults => new SliderValues([new("radius", 2)]);
     public bool HasDialog => true;
 
-    public void Render(EffectRender render, SliderValues values)
+    public void Render(EffectRender render, SliderValues values) =>
+        Blur(render, values["radius"] / 2, render.Result, share: 1);
+
+    /// <summary>Blurs the render's area into a surface of that size.</summary>
+    /// <param name="share">How much of the whole render this is.</param>
+    public static void Blur(EffectRender render, double sigma, Surface result, double share)
     {
-        var (source, area, result) = (render.Source, render.Area, render.Result);
-        double sigma = values["radius"] / 2;
+        var (source, area) = (render.Source, render.Area);
         if (sigma <= 0)
         {
-            render.For(area.Height, 1, () => 0, (y, _) =>
+            render.For(area.Height, share, () => 0, (y, _) =>
                 source.Row(area.Y + y).Slice(area.X, area.Width).CopyTo(result.Row(y)));
             return;
         }
@@ -41,7 +46,7 @@ internal sealed class GaussianBlur : IEffect
         var across = new ulong[bottom - top][];
 
         int line = width + 2 * reach;
-        render.For(bottom - top, 0.5, () => (new Vector128<float>[line], new Vector128<float>[line]), (i, buffers) =>
+        render.For(bottom - top, share / 2, () => (new Vector128<float>[line], new Vector128<float>[line]), (i, buffers) =>
         {
             var (a, b) = buffers;
             var row = source.Row(top + i);
@@ -53,7 +58,7 @@ internal sealed class GaussianBlur : IEffect
         });
 
         int column = area.Height + 2 * reach;
-        render.For((width + Strip - 1) / Strip, 0.5,
+        render.For((width + Strip - 1) / Strip, share / 2,
             () => (new Vector128<float>[Strip * column], new Vector128<float>[column]),
             (strip, buffers) =>
             {

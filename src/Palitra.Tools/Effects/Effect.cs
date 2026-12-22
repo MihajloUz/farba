@@ -13,6 +13,9 @@ public sealed record EffectParameters(SliderValues Values, Bgra Color) : Adjustm
 
 public interface IEffect : IImageOperation
 {
+    /// <summary>The submenu of the Effects menu it belongs to.</summary>
+    string Menu { get; }
+
     /// <summary>
     /// Writes the effect of <see cref="EffectRender.Area"/> into the result. Runs away from the
     /// window's thread and touches nothing else. Values arrive already within their ranges.

@@ -17,6 +17,7 @@ public class EffectSessionTests
     {
         public string Id => "fill-test";
         public string Name => "Fill test";
+        public string Menu => "Tests";
         public IReadOnlyList<AdjustmentSetting> Settings { get; } =
             [new("level", "Level", 0, 100, 1, 1), new("seed", "Seed", 0, 999999, 0, 1)];
         public AdjustmentParameters Defaults => new SliderValues([new("level", 1), new("seed", 0)]);
