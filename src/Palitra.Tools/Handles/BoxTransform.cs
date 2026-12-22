@@ -1,4 +1,4 @@
-namespace Palitra.Tools.Moving;
+namespace Palitra.Tools.Handles;
 
 /// <summary>
 /// Where the original box is now: scaled about its middle, turned, then placed at

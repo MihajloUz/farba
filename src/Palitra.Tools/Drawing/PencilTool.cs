@@ -8,15 +8,18 @@ public sealed class PencilTool(ToolContext context) : StrokeTool(context)
     public override string Id => "pencil";
     private protected override string EntryName => "Pencil";
 
-    private protected override Func<Bgra, float, Bgra> Paint(bool secondary) =>
-        ColorPaint.For(Context, secondary);
+    private protected override PixelPaint Paint(ToolInput press, StrokeBuffer buffer)
+    {
+        var paint = ColorPaint.For(Context, press.Secondary);
+        return (_, _, under, strength) => paint(under, strength);
+    }
 
     private protected override void Segment(
-        IEditTransaction edit, StrokeBuffer buffer, double x0, double y0, double x1, double y1)
+        IEditTransaction edit, StrokeBuffer buffer, StrokePoint from, StrokePoint to)
     {
         // Bresenham's line: steps pixel by pixel from one end to the other using integers.
-        int x = (int)Math.Floor(x0), y = (int)Math.Floor(y0);
-        int endX = (int)Math.Floor(x1), endY = (int)Math.Floor(y1);
+        int x = (int)Math.Floor(from.X), y = (int)Math.Floor(from.Y);
+        int endX = (int)Math.Floor(to.X), endY = (int)Math.Floor(to.Y);
         int dx = Math.Abs(endX - x), dy = -Math.Abs(endY - y);
         int stepX = x < endX ? 1 : -1, stepY = y < endY ? 1 : -1;
         int error = dx + dy;

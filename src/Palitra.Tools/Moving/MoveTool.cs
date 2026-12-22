@@ -1,4 +1,5 @@
 using Palitra.Core;
+using Palitra.Tools.Handles;
 
 namespace Palitra.Tools.Moving;
 
@@ -8,15 +9,6 @@ namespace Palitra.Tools.Moving;
 /// </summary>
 public abstract class MoveTool : ITool
 {
-    // Screen pixels.
-    private const double HandleRadius = 6;
-    private const double RotateMargin = 24;
-
-    private static readonly (int X, int Y)[] HandleSides =
-        [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
-
-    private enum Gesture { Move, Scale, Rotate, Pivot }
-
     private protected sealed class Session
     {
         public required Document Document;
@@ -34,7 +26,7 @@ public abstract class MoveTool : ITool
     }
 
     private sealed record Drag(
-        Gesture Gesture, double X, double Y, BoxTransform From, (double X, double Y)? Pivot, int SideX, int SideY,
+        BoxGesture Gesture, double X, double Y, BoxTransform From, (double X, double Y)? Pivot, int SideX, int SideY,
         bool Ctrl, bool WasCopy);
 
     private Session? _session;
@@ -72,16 +64,7 @@ public abstract class MoveTool : ITool
         {
             if (Current() is not { } s) return null;
             var t = s.Transform;
-            double halfW = s.Box.Width * t.ScaleX / 2, halfH = s.Box.Height * t.ScaleY / 2;
-            var handles = HandleSides
-                .Select(side => t.ToImage(side.X * halfW, side.Y * halfH))
-                .Select(p => new ToolHandle(p.X, p.Y, HandleKind.Scale))
-                .ToList();
-            var pivot = s.Pivot ?? (t.CenterX, t.CenterY);
-            handles.Add(new ToolHandle(pivot.X, pivot.Y, HandleKind.RotationCenter));
-            return new ToolOverlay(
-                [t.ToImage(-halfW, -halfH), t.ToImage(halfW, -halfH), t.ToImage(halfW, halfH), t.ToImage(-halfW, halfH)],
-                handles);
+            return BoxHandles.Overlay(s.Box, t, s.Pivot ?? (t.CenterX, t.CenterY));
         }
     }
 
@@ -90,27 +73,9 @@ public abstract class MoveTool : ITool
         if (_drag is not null || Current() is not { } s) return;
         _session = s;
         var t = s.Transform;
-        double halfW = s.Box.Width * t.ScaleX / 2, halfH = s.Box.Height * t.ScaleY / 2;
-        var (localX, localY) = t.Unturn(input.X - t.CenterX, input.Y - t.CenterY);
-        double outsideX = Math.Abs(localX) - Math.Abs(halfW), outsideY = Math.Abs(localY) - Math.Abs(halfH);
-        bool inside = outsideX <= 0 && outsideY <= 0;
-
-        double screen = Context.ImagePixelsPerScreenPixel;
-        double radius = HandleRadius * screen;
-        // Inside a small box the handles must leave room to take hold of the middle.
-        if (inside) radius = Math.Min(radius, Math.Min(Math.Abs(halfW), Math.Abs(halfH)) / 3);
-        bool Near((double X, double Y) p) => Math.Abs(p.X - input.X) <= radius && Math.Abs(p.Y - input.Y) <= radius;
-
-        var gesture = Gesture.Move;
-        var side = (X: 0, Y: 0);
-        var pivot = s.Pivot ?? (t.CenterX, t.CenterY);
-        if (!input.Secondary && Near(pivot)) gesture = Gesture.Pivot;
-        else if (!input.Secondary && HandleSides.FirstOrDefault(h => Near(t.ToImage(h.X * halfW, h.Y * halfH))) is var hit && hit != default)
-            (gesture, side) = (Gesture.Scale, hit);
-        else if (input.Secondary || (!inside && Math.Max(outsideX, outsideY) <= RotateMargin * screen))
-            gesture = Gesture.Rotate;
-
-        _drag = new Drag(gesture, input.X, input.Y, t, s.Pivot, side.X, side.Y, input.Ctrl, s.Copy);
+        var (gesture, sideX, sideY) = BoxHandles.HitTest(
+            s.Box, t, s.Pivot ?? (t.CenterX, t.CenterY), input, Context.ImagePixelsPerScreenPixel);
+        _drag = new Drag(gesture, input.X, input.Y, t, s.Pivot, sideX, sideY, input.Ctrl, s.Copy);
     }
 
     public void PointerMove(ToolInput input)
@@ -119,11 +84,11 @@ public abstract class MoveTool : ITool
         double dx = input.X - drag.X, dy = input.Y - drag.Y;
         switch (drag.Gesture)
         {
-            case Gesture.Pivot:
+            case BoxGesture.Pivot:
                 var start = drag.Pivot ?? (drag.From.CenterX, drag.From.CenterY);
                 s.Pivot = (start.X + dx, start.Y + dy);
                 break;
-            case Gesture.Move:
+            case BoxGesture.Move:
                 // Whole pixels, so that a plain move copies pixels exactly.
                 (dx, dy) = (Math.Round(dx), Math.Round(dy));
                 // A Ctrl-click, or a Ctrl drag brought back, leaves the mode as it was.
@@ -131,11 +96,11 @@ public abstract class MoveTool : ITool
                 Change(s, drag.From with { CenterX = drag.From.CenterX + dx, CenterY = drag.From.CenterY + dy });
                 if (drag.Pivot is { } p) s.Pivot = (p.X + dx, p.Y + dy);
                 break;
-            case Gesture.Scale:
-                Change(s, Scaled(s.Box, drag, input));
+            case BoxGesture.Scale:
+                Change(s, BoxHandles.Scaled(s.Box, drag.From, drag.SideX, drag.SideY, input));
                 break;
-            case Gesture.Rotate:
-                Change(s, Rotated(drag, input));
+            case BoxGesture.Rotate:
+                Change(s, BoxHandles.Rotated(drag.From, drag.Pivot, drag.X, drag.Y, input));
                 break;
         }
     }
@@ -218,48 +183,5 @@ public abstract class MoveTool : ITool
         }
         s.Transform = transform;
         Preview(s);
-    }
-
-    private static BoxTransform Scaled(RectI box, Drag drag, ToolInput input)
-    {
-        var start = drag.From;
-        var (localX, localY) = start.Unturn(input.X - start.CenterX, input.Y - start.CenterY);
-        // With Alt the middle stays put; otherwise the opposite side does.
-        double anchorX = input.Alt ? 0 : -drag.SideX * box.Width * start.ScaleX / 2;
-        double anchorY = input.Alt ? 0 : -drag.SideY * box.Height * start.ScaleY / 2;
-        double reach = input.Alt ? 0.5 : 1;
-
-        double scaleX = drag.SideX == 0 ? start.ScaleX : (localX - anchorX) * drag.SideX / (box.Width * reach);
-        double scaleY = drag.SideY == 0 ? start.ScaleY : (localY - anchorY) * drag.SideY / (box.Height * reach);
-
-        if (input.Shift)
-        {
-            double x = Math.Abs(scaleX / start.ScaleX), y = Math.Abs(scaleY / start.ScaleY);
-            double factor = drag.SideX == 0 ? y : drag.SideY == 0 ? x : Math.Max(x, y);
-            scaleX = Math.CopySign(start.ScaleX * factor, drag.SideX == 0 ? start.ScaleX : scaleX);
-            scaleY = Math.CopySign(start.ScaleY * factor, drag.SideY == 0 ? start.ScaleY : scaleY);
-        }
-
-        // Never thinner than one pixel, which also avoids dividing by zero.
-        scaleX = Math.CopySign(Math.Max(Math.Abs(scaleX), 1.0 / box.Width), scaleX);
-        scaleY = Math.CopySign(Math.Max(Math.Abs(scaleY), 1.0 / box.Height), scaleY);
-
-        double middleX = input.Alt || drag.SideX == 0 ? 0 : anchorX + drag.SideX * box.Width * scaleX / 2;
-        double middleY = input.Alt || drag.SideY == 0 ? 0 : anchorY + drag.SideY * box.Height * scaleY / 2;
-        var (centerX, centerY) = start.ToImage(middleX, middleY);
-        return start with { CenterX = centerX, CenterY = centerY, ScaleX = scaleX, ScaleY = scaleY };
-    }
-
-    private static BoxTransform Rotated(Drag drag, ToolInput input)
-    {
-        var start = drag.From;
-        var (px, py) = drag.Pivot ?? (start.CenterX, start.CenterY);
-        double angle = start.Angle
-            + Math.Atan2(input.Y - py, input.X - px) - Math.Atan2(drag.Y - py, drag.X - px);
-        if (input.Shift) angle = Math.Round(angle / (Math.PI / 12)) * (Math.PI / 12);
-        angle = Math.IEEERemainder(angle, 2 * Math.PI);
-
-        var (dx, dy) = (start with { Angle = angle - start.Angle }).Turn(start.CenterX - px, start.CenterY - py);
-        return start with { CenterX = px + dx, CenterY = py + dy, Angle = angle };
     }
 }

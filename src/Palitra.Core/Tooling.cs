@@ -10,6 +10,28 @@ public enum ToleranceAlpha { Premultiplied, Straight }
 
 public enum RectangleSizing { Free, FixedRatio, FixedSize }
 
+/// <summary>The preset shapes of the shapes tool.</summary>
+public enum ShapeKind
+{
+    Rectangle, RoundedRectangle, Ellipse, Triangle, RightTriangle, Diamond, Parallelogram, Trapezoid,
+    Pentagon, Hexagon, Octagon, FourPointStar, FivePointStar, SixPointStar,
+    ArrowLeft, ArrowRight, ArrowUp, ArrowDown, DoubleArrow,
+    BoxBubble, RoundBubble, ThoughtCloud, Heart, Plus,
+}
+public enum ShapeStyle { Outline, Filled, Both }
+public enum LineDash { Solid, Dash, Dot, DashDot, DashDotDot }
+public enum CurveType { Spline, Bezier }
+public enum LineCap { Flat, Round, Arrow, FilledArrow }
+public enum TextAlign { Left, Center, Right }
+public enum GradientShape { Linear, Reflected, Diamond, Radial, Conical, Spiral, SpiralReverse }
+public enum GradientRepeat { None, Wrap, Mirror }
+/// <summary>A gradient paints colors, or only changes alpha.</summary>
+public enum GradientChannel { Color, Transparency }
+/// <summary>What the recolor tool replaces: the first color clicked, or the other color slot.</summary>
+public enum RecolorSampling { FirstClick, SecondaryColor }
+/// <summary>Keys the app passes to a text tool while it is editing.</summary>
+public enum TextKey { Left, Right, Up, Down, Home, End, Backspace, Delete, Enter, SelectAll }
+
 /// <summary>
 /// Pointer position in image pixels, with modifier state. Secondary is the button that started
 /// the drag; BothButtons is true while the other one is held as well.
@@ -18,14 +40,34 @@ public readonly record struct ToolInput(
     double X, double Y, bool Secondary, bool Ctrl, bool Shift, bool Alt, float Pressure, int ClickCount = 1,
     bool BothButtons = false);
 
-public enum HandleKind { Scale, Move, RotationCenter }
+public enum HandleKind
+{
+    Scale, Move, RotationCenter,
+    /// <summary>A free point: a curve point or a gradient end.</summary>
+    Point,
+    /// <summary>Where the clone stamp reads from.</summary>
+    CloneSource,
+}
 
 /// <summary>A point the user can drag, in image pixels.</summary>
 public readonly record struct ToolHandle(double X, double Y, HandleKind Kind);
 
 /// <summary>What the app draws above the canvas for a tool. The outline is a closed shape in image pixels.</summary>
 public sealed record ToolOverlay(
-    IReadOnlyList<(double X, double Y)> Outline, IReadOnlyList<ToolHandle> Handles);
+    IReadOnlyList<(double X, double Y)> Outline, IReadOnlyList<ToolHandle> Handles)
+{
+    /// <summary>True when the outline is a path that must not be closed.</summary>
+    public bool OpenOutline { get; init; }
+
+    /// <summary>The text caret as a segment in image pixels, or null for none.</summary>
+    public ((double X, double Y) Top, (double X, double Y) Bottom)? Caret { get; init; }
+
+    /// <summary>Selected text, to be tinted.</summary>
+    public IReadOnlyList<OverlayRect> Highlights { get; init; } = [];
+}
+
+/// <summary>An axis-aligned rectangle in image pixels.</summary>
+public readonly record struct OverlayRect(double X, double Y, double Width, double Height);
 
 public interface ITool
 {
@@ -53,6 +95,24 @@ public interface ITool
     double? Angle => null;
 }
 
+/// <summary>
+/// A tool that takes typed text. While <see cref="IsEditing"/> the app sends it text and keys
+/// instead of running single-key shortcuts.
+/// </summary>
+public interface ITextTool : ITool
+{
+    bool IsEditing { get; }
+
+    /// <summary>The selected part of the text, empty without a selection. For copy and cut.</summary>
+    string SelectedText { get; }
+
+    /// <summary>Inserts typed or pasted text over the selection.</summary>
+    void TypeText(string text);
+
+    /// <summary>Ctrl moves by word; Shift extends the selection. False if the key did nothing.</summary>
+    bool KeyPress(TextKey key, bool ctrl, bool shift);
+}
+
 public sealed class ToolContext(Document document)
 {
     private Bgra _primary = new(0, 0, 0, 255);
@@ -78,6 +138,25 @@ public sealed class ToolContext(Document document)
     private RectangleSizing _rectangleSizing;
     private double _rectangleWidth = 1;
     private double _rectangleHeight = 1;
+
+    private ShapeKind _shapeKind;
+    private ShapeStyle _shapeStyle;
+    private double _cornerRadius = 10;
+    private LineDash _lineDash;
+    private CurveType _curveType;
+    private LineCap _startCap;
+    private LineCap _endCap;
+    private string _fontFamily = "";
+    private double _fontSize = 24;
+    private bool _bold;
+    private bool _italic;
+    private bool _underline;
+    private bool _strikeout;
+    private TextAlign _textAlign;
+    private GradientShape _gradientShape;
+    private GradientRepeat _gradientRepeat;
+    private GradientChannel _gradientChannel;
+    private RecolorSampling _recolorSampling;
 
     public Document Document { get; set; } = document;
 
@@ -120,6 +199,28 @@ public sealed class ToolContext(Document document)
     /// <inheritdoc cref="RectangleWidth"/>
     public double RectangleHeight { get => _rectangleHeight; set => Set(ref _rectangleHeight, value, SettingsChanged); }
 
+    public ShapeKind ShapeKind { get => _shapeKind; set => Set(ref _shapeKind, value, SettingsChanged); }
+    public ShapeStyle ShapeStyle { get => _shapeStyle; set => Set(ref _shapeStyle, value, SettingsChanged); }
+    /// <summary>Corner radius of the rounded rectangle, in image pixels.</summary>
+    public double CornerRadius { get => _cornerRadius; set => Set(ref _cornerRadius, value, SettingsChanged); }
+    /// <summary>Dash pattern of lines and shape outlines. Their width is <see cref="BrushSize"/>.</summary>
+    public LineDash LineDash { get => _lineDash; set => Set(ref _lineDash, value, SettingsChanged); }
+    public CurveType CurveType { get => _curveType; set => Set(ref _curveType, value, SettingsChanged); }
+    public LineCap StartCap { get => _startCap; set => Set(ref _startCap, value, SettingsChanged); }
+    public LineCap EndCap { get => _endCap; set => Set(ref _endCap, value, SettingsChanged); }
+    /// <summary>Empty, or a family that is not installed, means the system default font.</summary>
+    public string FontFamily { get => _fontFamily; set => Set(ref _fontFamily, value, SettingsChanged); }
+    /// <summary>Text height in image pixels.</summary>
+    public double FontSize { get => _fontSize; set => Set(ref _fontSize, value, SettingsChanged); }
+    public bool Bold { get => _bold; set => Set(ref _bold, value, SettingsChanged); }
+    public bool Italic { get => _italic; set => Set(ref _italic, value, SettingsChanged); }
+    public bool Underline { get => _underline; set => Set(ref _underline, value, SettingsChanged); }
+    public bool Strikeout { get => _strikeout; set => Set(ref _strikeout, value, SettingsChanged); }
+    public TextAlign TextAlign { get => _textAlign; set => Set(ref _textAlign, value, SettingsChanged); }
+    public GradientShape GradientShape { get => _gradientShape; set => Set(ref _gradientShape, value, SettingsChanged); }
+    public GradientRepeat GradientRepeat { get => _gradientRepeat; set => Set(ref _gradientRepeat, value, SettingsChanged); }
+    public GradientChannel GradientChannel { get => _gradientChannel; set => Set(ref _gradientChannel, value, SettingsChanged); }
+    public RecolorSampling RecolorSampling { get => _recolorSampling; set => Set(ref _recolorSampling, value, SettingsChanged); }
     /// <summary>How the move tools resample scaled and rotated content.</summary>
     public Resampling MoveResampling { get => _moveResampling; set => Set(ref _moveResampling, value, SettingsChanged); }
 
