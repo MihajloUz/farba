@@ -55,7 +55,7 @@ public sealed partial class MainWindow
             await _dialogs.ShowError($"Could not open {System.IO.Path.GetFileName(path)}. {e.Message}");
             return;
         }
-        AddTab(document, System.IO.Path.GetFullPath(path));
+        Remember(AddTab(document, System.IO.Path.GetFullPath(path)));
     }
 
     /// <summary>Returns false if the image was not written.</summary>
@@ -103,6 +103,7 @@ public sealed partial class MainWindow
         tab.Path = path;
         tab.SaveOptions = options;
         tab.Name = System.IO.Path.GetFileName(path);
+        Remember(tab);
         return true;
     }
 

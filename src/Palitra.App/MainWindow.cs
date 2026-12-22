@@ -5,6 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Palitra.Core;
@@ -45,8 +46,9 @@ public sealed partial class MainWindow : Window
     private bool _syncing;
     private bool _refreshQueued;
 
-    public MainWindow(IBackend backend, IDialogs dialogs, IImageClipboard clipboard)
+    public MainWindow(IBackend backend, IDialogs dialogs, IImageClipboard clipboard, RecentFiles? recent = null)
     {
+        Recent = recent ?? new RecentFiles();
         _backend = backend;
         _dialogs = dialogs;
         _clipboard = clipboard;
@@ -151,6 +153,10 @@ public sealed partial class MainWindow : Window
 
     private Control MenuRow()
     {
+        var file = Submenu("_File", "file.new", "file.open", "-", "file.save", "file.saveAs", "file.saveAll", "-",
+            "file.close", "file.exit");
+        file.Items.Insert(2, _recentMenu);
+        RefreshRecent();
         var view = Submenu("_View", "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection",
             "view.actualSize", "-", "view.pixelGrid", "-");
         view.Items.Add(Submenu("_Theme", "view.themeSystem", "view.themeLight", "view.themeDark"));
@@ -158,8 +164,7 @@ public sealed partial class MainWindow : Window
         {
             Items =
             {
-                Submenu("_File", "file.new", "file.open", "-", "file.save", "file.saveAs", "file.saveAll", "-",
-                    "file.close", "file.exit"),
+                file,
                 Submenu("_Edit", "edit.undo", "edit.redo", "-", "edit.cut", "edit.copy", "edit.copyMerged",
                     "edit.paste", "edit.pasteLayer", "edit.pasteImage", "-", "edit.erase", "edit.fill",
                     "edit.invertSelection", "edit.selectAll", "edit.deselect"),
@@ -292,6 +297,59 @@ public sealed partial class MainWindow : Window
             else right = Math.Max(right, width);
         }
         return (left, right);
+    }
+
+    // Recent files
+
+    private readonly MenuItem _recentMenu = new() { Header = "Open _recent" };
+
+    public RecentFiles Recent { get; }
+
+    /// <summary>The menu entries for recent files, newest first.</summary>
+    public IReadOnlyList<MenuItem> RecentEntries => _recentMenu.Items.OfType<MenuItem>().ToList();
+
+    private void Remember(ImageTab tab)
+    {
+        var path = tab.Path!;
+        Recent.Add(path);
+        if (Recent.Thumbnail(path) is { } file)
+        {
+            try
+            {
+                Canvas.Refresh();
+                tab.Compose();
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+                using var picture = tab.Thumbnail(48);
+                picture.Save(file, new PngBitmapEncoderOptions());
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // The entry is still useful without its picture.
+            }
+        }
+        RefreshRecent();
+    }
+
+    private void RefreshRecent()
+    {
+        _recentMenu.Items.Clear();
+        foreach (var path in Recent.Paths)
+        {
+            // An underscore in a header marks an access key, so file names have theirs doubled.
+            var item = new MenuItem { Header = System.IO.Path.GetFileName(path).Replace("_", "__") };
+            ToolTip.SetTip(item, path);
+            if (Recent.Thumbnail(path) is { } file && File.Exists(file))
+            {
+                try { item.Icon = new Image { Source = new Bitmap(file), Width = 32, Height = 24 }; }
+                catch (Exception) { /* A damaged picture is left out. */ }
+            }
+            item.Click += (_, _) => { if (!_busy) Guard(() => { Canvas.FinishEdit(); return Open(path); }); };
+            _recentMenu.Items.Add(item);
+        }
+        var clear = new MenuItem { Header = "_Clear list", IsEnabled = Recent.Paths.Count > 0 };
+        clear.Click += (_, _) => { Recent.Clear(); RefreshRecent(); };
+        _recentMenu.Items.Add(new Separator());
+        _recentMenu.Items.Add(clear);
     }
 
     // Commands and input
