@@ -12,8 +12,13 @@ public enum CloseChoice { Save, Discard, Cancel }
 public enum FlatChoice { Flatten, KeepLayers, Cancel }
 public enum CanvasFill { Transparent, Primary, Secondary, White, Black }
 
+/// <summary>What to do with a picture larger than the canvas it is added to.</summary>
+public enum GrowChoice { Enlarge, Keep, Cancel }
+
 public interface IDialogs
 {
+    /// <param name="width">The canvas size that would hold the whole picture.</param>
+    Task<GrowChoice> AskGrow(int width, int height);
     /// <param name="note">Set when the file on disk is missing something, to say what.</param>
     Task<CloseChoice> AskUnsaved(string name, string? note);
     /// <summary>Returns the chosen extension, or null to leave the file as it is.</summary>
@@ -98,6 +103,13 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
             (note is null ? "Save" : "Save copy…", () => CloseChoice.Save),
             ("Don't save", () => CloseChoice.Discard),
             ("Cancel", () => CloseChoice.Cancel)) ?? CloseChoice.Cancel;
+
+    public async Task<GrowChoice> AskGrow(int width, int height) =>
+        await Ask<GrowChoice?>("Larger than the canvas",
+            Text($"The picture does not fit. Enlarge the canvas to {width} × {height}?"),
+            ("Enlarge canvas", () => GrowChoice.Enlarge),
+            ("Keep size", () => GrowChoice.Keep),
+            ("Cancel", () => GrowChoice.Cancel)) ?? GrowChoice.Cancel;
 
     public Task<string?> OfferKeeping(string message, IReadOnlyList<string> formats) =>
         Ask<string>("The file does not hold everything", Text(message),
