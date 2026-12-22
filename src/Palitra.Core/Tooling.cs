@@ -12,6 +12,15 @@ public enum ToleranceAlpha { Premultiplied, Straight }
 public readonly record struct ToolInput(
     double X, double Y, bool Secondary, bool Ctrl, bool Shift, bool Alt, float Pressure, int ClickCount = 1);
 
+public enum HandleKind { Scale, Move, RotationCenter }
+
+/// <summary>A point the user can drag, in image pixels.</summary>
+public readonly record struct ToolHandle(double X, double Y, HandleKind Kind);
+
+/// <summary>What the app draws above the canvas for a tool. The outline is a closed shape in image pixels.</summary>
+public sealed record ToolOverlay(
+    IReadOnlyList<(double X, double Y)> Outline, IReadOnlyList<ToolHandle> Handles);
+
 public interface ITool
 {
     string Id { get; }
@@ -30,6 +39,9 @@ public interface ITool
 
     /// <summary>Moves the live edit by whole pixels. Returns false if there is nothing to move.</summary>
     bool Nudge(int dx, int dy) => false;
+
+    /// <summary>Current outline and handles, or null for none. Read after every call to the tool.</summary>
+    ToolOverlay? Overlay => null;
 }
 
 public sealed class ToolContext(Document document)
@@ -55,6 +67,9 @@ public sealed class ToolContext(Document document)
     private bool _selectionAntialias = true;
 
     public Document Document { get; set; } = document;
+
+    /// <summary>Image pixels per screen pixel, set by the app on zoom. Tools use it for handle hit areas.</summary>
+    public double ImagePixelsPerScreenPixel { get; set; } = 1;
 
     /// <summary>Raised when <see cref="Primary"/> or <see cref="Secondary"/> changes.</summary>
     public event Action? ColorsChanged;
