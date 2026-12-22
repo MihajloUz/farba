@@ -32,6 +32,15 @@ internal static class BoxHandles
             handles);
     }
 
+    /// <summary>True when the point is beyond the box and the margin around it that rotates.</summary>
+    public static bool IsFar(RectI box, BoxTransform t, double x, double y, double imagePixelsPerScreenPixel)
+    {
+        var (localX, localY) = t.Unturn(x - t.CenterX, y - t.CenterY);
+        double margin = RotateMargin * imagePixelsPerScreenPixel;
+        return Math.Abs(localX) > Math.Abs(box.Width * t.ScaleX / 2) + margin
+            || Math.Abs(localY) > Math.Abs(box.Height * t.ScaleY / 2) + margin;
+    }
+
     /// <summary>The side is (0, 0) unless the gesture is a scale.</summary>
     public static (BoxGesture Gesture, int SideX, int SideY) HitTest(
         RectI box, BoxTransform t, (double X, double Y) pivot, ToolInput input, double imagePixelsPerScreenPixel)
