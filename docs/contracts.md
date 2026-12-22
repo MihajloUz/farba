@@ -17,7 +17,7 @@ changing one. `src/Palitra.Core/Tooling.cs` holds the tool types.
 ## Document members (paint-net-00 builds these)
 Every method here is one undo step, except `MarkSaved`, `Render` and the copies.
 ```csharp
-Document(IReadOnlyList<Layer> layers)            // for loading; all layers same size
+Document(int width, int height, IEnumerable<Layer> layers)  // for loading; all layers same size
 void MarkSaved()                                 // IsDirty becomes false; undoing past this point makes it true
 
 void AddLayer()                                  // transparent, above the active layer, becomes active
@@ -48,6 +48,13 @@ void EraseSelection(Bgra replacement)            // also deselects
 void FillSelection(Bgra color)
 void Paste(Surface pixels, int x, int y)         // into the active layer, selects the pasted area
 ```
+
+## History
+- `Entries` lists every step, oldest first. Those from `Position` on are undone.
+- `CanUndo`, `CanRedo` and the `Changed` event drive the History panel.
+- `Undo` during an unfinished edit only cancels that edit. A second `BeginEdit`
+  also cancels the first. `Commit` after a cancel does nothing.
+- A commit that touched nothing adds no entry.
 
 ## Tools (paint-net-88 builds these)
 Each tool class takes a `ToolContext` in its constructor.
