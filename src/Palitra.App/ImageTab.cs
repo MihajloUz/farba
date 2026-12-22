@@ -23,6 +23,8 @@ public sealed class ImageTab
     public string Name { get; set; }
     public Viewport View { get; } = new();
     public bool Placed { get; set; }
+    /// <summary>True while the view is still the automatic fit, so it may be fitted again.</summary>
+    public bool Fitted { get; set; }
     /// <summary>The settings this file was last saved with, so Ctrl+S does not ask again.</summary>
     public Palitra.IO.SaveOptions? SaveOptions { get; set; }
     public Surface Composite { get; private set; }

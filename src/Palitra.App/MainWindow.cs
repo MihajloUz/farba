@@ -44,7 +44,7 @@ public sealed partial class MainWindow : Window
         _backend = backend;
         _dialogs = dialogs;
         _clipboard = clipboard;
-        Canvas = new CanvasView();
+        Canvas = new CanvasView { Covered = CoveredSides };
         Context = new ToolContext(Blank(800, 600));
         MinWidth = 720;
         MinHeight = 480;
@@ -114,7 +114,7 @@ public sealed partial class MainWindow : Window
         void AddPanel(string id, string title, Corner corner, Control body)
         {
             var panel = new FloatingPanel(title, corner, body);
-            panel.SizeChanged += (_, _) => panel.Place();
+            panel.SizeChanged += (_, _) => { panel.Place(); Canvas.Refit(); };
             _panels[id] = panel;
             overlay.Children.Add(panel);
         }
@@ -266,6 +266,23 @@ public sealed partial class MainWindow : Window
 
     private static double ToSlider(double zoom) =>
         Math.Log(zoom / Viewport.Steps[0]) / Math.Log(Viewport.Steps[^1] / Viewport.Steps[0]);
+
+    /// <summary>Where the visible panels sit over the canvas.</summary>
+    public IEnumerable<Rect> PanelBounds => _panels.Values.Where(p => p.IsVisible)
+        .Select(p => new Rect(Avalonia.Controls.Canvas.GetLeft(p), Avalonia.Controls.Canvas.GetTop(p),
+            p.Bounds.Width, p.Bounds.Height));
+
+    private (double Left, double Right) CoveredSides()
+    {
+        double left = 0, right = 0;
+        foreach (var panel in _panels.Values.Where(p => p.IsVisible && p.Bounds.Width > 0))
+        {
+            var width = panel.Bounds.Width + 2 * FloatingPanel.Gap;
+            if (panel.Corner is Corner.TopLeft or Corner.BottomLeft) left = Math.Max(left, width);
+            else right = Math.Max(right, width);
+        }
+        return (left, right);
+    }
 
     // Commands and input
 

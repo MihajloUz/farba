@@ -84,15 +84,44 @@ public sealed class CanvasView : Control
     private void Place()
     {
         if (_tab is null || _tab.Placed || Bounds.Width <= 0) return;
-        _tab.View.Fit(ImageSize, Bounds.Size);
         _tab.Placed = true;
-        Changed();
+        Refit();
+    }
+
+    /// <summary>Space taken at the left and right edges by floating panels.</summary>
+    public Func<(double Left, double Right)> Covered { get; set; } = () => default;
+
+    private Viewport FittedView()
+    {
+        var (left, right) = Covered();
+        // Narrow windows use the whole width; a tiny picture between panels would be worse.
+        if (Bounds.Width - left - right < 320) (left, right) = (0, 0);
+        var view = new Viewport();
+        view.Fit(ImageSize, new Size(Bounds.Width - left - right, Bounds.Height));
+        view.Offset += new Point(left, 0);
+        return view;
+    }
+
+    private void FitNow()
+    {
+        var fitted = FittedView();
+        (_tab!.View.Zoom, _tab.View.Offset) = (fitted.Zoom, fitted.Offset);
+        _tab.Fitted = true;
+    }
+
+    /// <summary>Fits again if the user has not moved the view since the last fit.</summary>
+    public void Refit()
+    {
+        if (_tab is not { Placed: true } || Bounds.Width <= 0) return;
+        FitNow();
+        Notify();
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (_tab is { Placed: true } && e.PreviousSize.Width > 0)
+        if (_tab is { Fitted: true }) Refit();
+        else if (_tab is { Placed: true } && e.PreviousSize.Width > 0)
         {
             // What was in the middle stays in the middle.
             var grown = e.NewSize - e.PreviousSize;
@@ -118,7 +147,14 @@ public sealed class CanvasView : Control
             Limit(view.Offset.X, size.Width, Bounds.Width), Limit(view.Offset.Y, size.Height, Bounds.Height));
     }
 
+    /// <summary>The user moved the view.</summary>
     private void Changed()
+    {
+        if (_tab is not null) _tab.Fitted = false;
+        Notify();
+    }
+
+    private void Notify()
     {
         KeepInReach();
         InvalidateVisual();
@@ -144,20 +180,19 @@ public sealed class CanvasView : Control
     {
         if (_tab is null) return;
         var view = _tab.View;
-        var fitted = new Viewport();
-        fitted.Fit(ImageSize, Bounds.Size);
-        if (_beforeFit is { } before && view.Zoom == fitted.Zoom)
+        if (_beforeFit is { } before && view.Zoom == FittedView().Zoom)
         {
             view.Zoom = before.Zoom;
             view.Center(ImageSize, Bounds.Size);
             _beforeFit = null;
+            Changed();
         }
         else
         {
             _beforeFit = (view.Zoom, view.Offset);
-            view.Fit(ImageSize, Bounds.Size);
+            FitNow();
+            Notify();
         }
-        Changed();
     }
 
     public void ZoomToRect(Rect image)

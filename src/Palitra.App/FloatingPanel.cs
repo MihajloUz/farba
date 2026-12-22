@@ -11,14 +11,14 @@ public enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
 /// <summary>A panel that floats over the canvas and can be dragged by its title.</summary>
 public sealed class FloatingPanel : Border
 {
-    private const double Margin_ = 12;
-    private readonly Corner _corner;
+    public const double Gap = 12;
+    public Corner Corner { get; }
     private bool _moved;
     private Point? _grab;
 
     public FloatingPanel(string title, Corner corner, Control body)
     {
-        _corner = corner;
+        Corner = corner;
         CornerRadius = new CornerRadius(8);
         BorderThickness = new Thickness(1);
         BoxShadow = BoxShadows.Parse("0 4 14 0 #40000000");
@@ -66,8 +66,8 @@ public sealed class FloatingPanel : Border
             MoveTo(new Point(Canvas.GetLeft(this), Canvas.GetTop(this)));
             return;
         }
-        var left = _corner is Corner.TopLeft or Corner.BottomLeft ? Margin_ : Area.Width - Bounds.Width - Margin_;
-        var top = _corner is Corner.TopLeft or Corner.TopRight ? Margin_ : Area.Height - Bounds.Height - Margin_;
+        var left = Corner is Corner.TopLeft or Corner.BottomLeft ? Gap : Area.Width - Bounds.Width - Gap;
+        var top = Corner is Corner.TopLeft or Corner.TopRight ? Gap : Area.Height - Bounds.Height - Gap;
         MoveTo(new Point(left, top));
     }
 
