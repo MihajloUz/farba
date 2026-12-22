@@ -17,5 +17,7 @@ public static class EffectCatalog
         new Vignette(),
         new Pixelate(),
         new DropShadow(),
+        new EdgeDetect(),
+        new Emboss(),
     ];
 }
