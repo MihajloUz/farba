@@ -10,7 +10,7 @@ public class ImageOperationTests
     {
         var d = new Document(w, h);
         Pattern(d.Layers[0].Surface);
-        d.AddLayer("Top");
+        d.AddLayer();
         d.Layers[1].Surface[1, 0] = Red;
         return d;
     }
@@ -36,35 +36,45 @@ public class ImageOperationTests
     {
         Action<Document>[] operations =
         [
-            d => d.Crop(new RectI(1, 1, 3, 2)),
-            d => d.ResizeImage(10, 7),
-            d => d.ResizeImage(2, 2, Resampling.Nearest),
+            d => { d.Select(Box(d, 1, 1, 3, 2), CombineMode.Replace); d.History.Undo(); d.History.Redo(); d.CropToSelection(); },
+            d => d.Resize(10, 7, Resampling.Bicubic),
+            d => d.Resize(2, 2, Resampling.Nearest),
             d => d.ResizeCanvas(8, 6, Anchor.Center, White),
             d => d.ResizeCanvas(2, 2, Anchor.BottomRight, White),
             d => d.Rotate(Rotation.Clockwise90),
             d => d.Rotate(Rotation.CounterClockwise90),
             d => d.Rotate(Rotation.Half),
-            d => d.FlipImage(horizontal: true),
-            d => d.FlipImage(horizontal: false),
+            d => d.Flip(FlipAxis.Horizontal),
+            d => d.Flip(FlipAxis.Vertical),
         ];
         foreach (var operation in operations) AssertUndoable(Patterned(), operation);
     }
 
+    private static SelectionMask Box(Document d, int left, int top, int width, int height)
+    {
+        var mask = new SelectionMask(d.Width, d.Height);
+        for (int y = top; y < top + height; y++)
+            for (int x = left; x < left + width; x++)
+                mask[x, y] = 255;
+        return mask;
+    }
+
     [Fact]
-    public void Crop_keeps_the_requested_pixels()
+    public void Crop_keeps_the_selected_pixels()
     {
         var d = Patterned();
         var expected = d.Layers[0].Surface[2, 1];
-        d.Crop(new RectI(2, 1, 50, 50));
+        d.Select(Box(d, 2, 1, 3, 2), CombineMode.Replace);
+        d.CropToSelection();
         Assert.Equal((3, 2), (d.Width, d.Height));
         Assert.Equal(expected, d.Layers[0].Surface[0, 0]);
     }
 
     [Fact]
-    public void Crop_outside_the_canvas_does_nothing()
+    public void Crop_without_a_selection_does_nothing()
     {
         var d = new Document(5, 3);
-        d.Crop(new RectI(10, 10, 2, 2));
+        d.CropToSelection();
         Assert.Equal((5, 3), (d.Width, d.Height));
         Assert.Empty(d.History.Entries);
     }
@@ -74,7 +84,9 @@ public class ImageOperationTests
     {
         var d = new Document(4, 4);
         Fill(d.Layers[0].Surface, Red);
-        d.Select("Select", new RectI(1, 1, 2, 2), (x, y) => x == y ? (byte)255 : (byte)0, SelectionMode.Replace);
+        var diagonal = new SelectionMask(4, 4);
+        diagonal[1, 1] = diagonal[2, 2] = 255;
+        d.Select(diagonal, CombineMode.Replace);
 
         d.CropToSelection();
 
@@ -113,21 +125,28 @@ public class ImageOperationTests
         Assert.Equal(Red, d.Layers[0].Surface[2, 1]);
     }
 
+    [Theory]
+    [InlineData(Resampling.Nearest)]
+    [InlineData(Resampling.Bilinear)]
+    [InlineData(Resampling.Bicubic)]
+    public void Resize_keeps_a_flat_color(Resampling mode)
+    {
+        var flat = new Document(3, 3);
+        Fill(flat.Layers[0].Surface, Blue);
+        flat.Resize(17, 2, mode);
+        Assert.All(Pixels(flat.Layers[0].Surface), px => Assert.Equal(Blue, px));
+    }
+
     [Fact]
-    public void Resize_keeps_a_flat_colour_and_ignores_the_colour_of_transparent_pixels()
+    public void Resize_ignores_the_color_of_transparent_pixels()
     {
         var d = new Document(2, 1);
         d.Layers[0].Surface[0, 0] = Red;
         d.Layers[0].Surface[1, 0] = new Bgra(0, 255, 0, 0);
-        d.ResizeImage(1, 1);
+        d.Resize(1, 1, Resampling.Bilinear);
         var p = d.Layers[0].Surface[0, 0];
         Assert.Equal((255, 0, 0), (p.R, p.G, p.B));
         Assert.InRange(p.A, 127, 128);
-
-        var flat = new Document(3, 3);
-        Fill(flat.Layers[0].Surface, Blue);
-        flat.ResizeImage(17, 2);
-        Assert.All(Pixels(flat.Layers[0].Surface), px => Assert.Equal(Blue, px));
     }
 
     [Theory]
@@ -137,7 +156,7 @@ public class ImageOperationTests
     public void Impossible_sizes_are_rejected(int w, int h)
     {
         var d = new Document(5, 5);
-        Assert.Throws<ArgumentOutOfRangeException>(() => d.ResizeImage(w, h));
+        Assert.Throws<ArgumentOutOfRangeException>(() => d.Resize(w, h, Resampling.Bilinear));
         Assert.Throws<ArgumentOutOfRangeException>(() => d.ResizeCanvas(w, h, Anchor.Center, White));
     }
 }
@@ -150,12 +169,12 @@ public class MixedHistoryTests
         var d = new Document(5, 3);
         Action[] steps =
         [
-            () => d.AddLayer("Top"),
+            () => d.AddLayer(),
             () => TestImages.Paint(d, 1, 0, TestImages.Red),
             () => d.Rotate(Rotation.Clockwise90),
             () => TestImages.Paint(d, 0, 4, TestImages.Blue),
-            () => d.FlipImage(horizontal: true),
-            () => d.Crop(new RectI(0, 1, 2, 3)),
+            () => d.Flip(FlipAxis.Horizontal),
+            () => d.ResizeCanvas(2, 3, Anchor.Left, TestImages.White),
             () => d.Rotate(Rotation.Half),
             () => d.MergeLayerDown(1),
             () => d.Rotate(Rotation.CounterClockwise90),

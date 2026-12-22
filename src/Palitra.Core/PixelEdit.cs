@@ -27,7 +27,7 @@ internal sealed class Tile(RectI area, Bgra[] before)
 internal sealed class EditTransaction(Document document, Layer layer, string name) : IEditTransaction
 {
     private readonly Dictionary<(int, int), Tile> _tiles = [];
-    private readonly SelectionMask _selection = document.Selection.Mask;
+    private readonly SelectionData _selection = document.Selection.Mask;
     private bool _ended;
 
     public Surface Target { get; } = layer.Surface;
@@ -87,14 +87,14 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
 }
 
 internal sealed class PixelEntry(
-    string name, Layer layer, Tile[] tiles, SelectionMask selectionBefore, SelectionMask selectionAfter) : IHistoryEntry
+    string name, Layer layer, Tile[] tiles, SelectionData selectionBefore, SelectionData selectionAfter) : IHistoryEntry
 {
     public string Name => name;
 
     public void Undo(Document document) => Apply(document, t => t.Before, selectionBefore);
     public void Redo(Document document) => Apply(document, t => t.After, selectionAfter);
 
-    private void Apply(Document document, Func<Tile, Bgra[]> pixels, SelectionMask selection)
+    private void Apply(Document document, Func<Tile, Bgra[]> pixels, SelectionData selection)
     {
         if (!selectionBefore.SameAs(selectionAfter)) document.SetMask(selection);
         foreach (var tile in tiles)

@@ -52,9 +52,9 @@ public sealed class Surface
         return _pixels.AsSpan(y * Width, Width);
     }
 
-    internal void Flip(bool horizontal)
+    internal void Flip(FlipAxis axis)
     {
-        if (horizontal)
+        if (axis == FlipAxis.Horizontal)
             for (int y = 0; y < Height; y++) Row(y).Reverse();
         else
             for (int y = 0; y < Height / 2; y++)

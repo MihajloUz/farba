@@ -6,49 +6,48 @@ public sealed partial class Document
     public event Action? SelectionChanged;
 
     /// <summary>
-    /// Combines a shape with the selection. <paramref name="coverage"/> is only asked about
-    /// pixels inside <paramref name="area"/>. Inside an unfinished edit, the change becomes
+    /// Combines a shape with the selection. Inside an unfinished edit, the change becomes
     /// part of that edit's history entry.
     /// </summary>
-    public void Select(string name, RectI area, Func<int, int, byte> coverage, SelectionMode mode)
+    public void Select(SelectionMask mask, CombineMode mode)
     {
-        area = area.Intersect(CanvasBounds);
+        if (mask.Width != Width || mask.Height != Height)
+            throw new ArgumentException("The mask must be the size of the document.", nameof(mask));
         var old = Selection.Mask;
         bool hadNone = Selection.IsEmpty;
 
         byte Combined(int x, int y)
         {
-            bool inside = x >= area.X && y >= area.Y && x < area.X + area.Width && y < area.Y + area.Height;
-            byte shape = inside ? coverage(x, y) : (byte)0;
+            byte shape = mask[x, y];
             // With nothing selected, the old shape counts as blank when combining.
             byte current = hadNone ? (byte)0 : old.Coverage(x, y);
             return mode switch
             {
-                SelectionMode.Add => Math.Max(current, shape),
-                SelectionMode.Subtract => (byte)Math.Min(current, 255 - shape),
-                SelectionMode.Intersect => Math.Min(current, shape),
-                SelectionMode.Invert => (byte)Math.Abs(current - shape),
+                CombineMode.Add => Math.Max(current, shape),
+                CombineMode.Subtract => (byte)Math.Min(current, 255 - shape),
+                CombineMode.Intersect => Math.Min(current, shape),
+                CombineMode.Xor => (byte)Math.Abs(current - shape),
                 _ => shape,
             };
         }
 
-        ChangeSelection(name, SelectionMask.Create(Width, Height, Combined));
+        ChangeSelection("Select", SelectionData.Create(Width, Height, Combined));
     }
 
     public void SelectAll() =>
-        ChangeSelection("Select all", SelectionMask.Create(Width, Height, (_, _) => 255));
+        ChangeSelection("Select all", SelectionData.Create(Width, Height, (_, _) => 255));
 
-    public void Deselect() => ChangeSelection("Deselect", SelectionMask.None);
+    public void Deselect() => ChangeSelection("Deselect", SelectionData.None);
 
     public void InvertSelection()
     {
         if (Selection.IsEmpty) return;
         var old = Selection.Mask;
         ChangeSelection("Invert selection",
-            SelectionMask.Create(Width, Height, (x, y) => (byte)(255 - old.Coverage(x, y))));
+            SelectionData.Create(Width, Height, (x, y) => (byte)(255 - old.Coverage(x, y))));
     }
 
-    private void ChangeSelection(string name, SelectionMask mask)
+    private void ChangeSelection(string name, SelectionData mask)
     {
         var old = Selection.Mask;
         if (mask.SameAs(old)) return;
@@ -56,7 +55,7 @@ public sealed partial class Document
         if (_pending is null) History.Push(new SelectionEntry(name, old, mask));
     }
 
-    internal void SetMask(SelectionMask mask)
+    internal void SetMask(SelectionData mask)
     {
         if (ReferenceEquals(mask, Selection.Mask)) return;
         Selection.Mask = mask;
@@ -64,7 +63,7 @@ public sealed partial class Document
     }
 }
 
-internal sealed class SelectionEntry(string name, SelectionMask before, SelectionMask after) : IHistoryEntry
+internal sealed class SelectionEntry(string name, SelectionData before, SelectionData after) : IHistoryEntry
 {
     public string Name => name;
     public void Undo(Document document) => document.SetMask(before);

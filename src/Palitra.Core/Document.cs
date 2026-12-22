@@ -68,7 +68,7 @@ public sealed partial class Document
             _activeLayer = value;
         }
     }
-    public Selection Selection { get; } = new(SelectionMask.None);
+    public Selection Selection { get; } = new(SelectionData.None);
     public History History { get; }
     public bool IsDirty => History.IsDirty;
 
