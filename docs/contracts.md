@@ -105,6 +105,9 @@ tool with a live edit listens to them and reapplies the edit.
 Tools blend with `Blending.Blend(bottom, top, mode, opacity)` from Core, the
 same function the compositor uses.
 
+Tolerance (fill, magic wand) is a percentage of the full channel range: two pixels
+match when no channel differs by more than that, premultiplied by default.
+
 Zoom and pan (`zoom`, `pan`) belong to the app because they never touch the document.
 
 The app calls `Finish` on Enter, Esc, Ctrl+D, a tool change, saving, or starting
@@ -118,6 +121,10 @@ fixed screen size. The tool does the hit testing, with a radius based on
 
 Selection tools show the shape being dragged through `Overlay` and call
 `Document.Select` once, on pointer up: it takes about 64 ms on 4000x3000.
+
+When a second button goes down or up during a drag, the app sends `PointerMove`
+with the new `BothButtons` value. `PointerDown` and `PointerUp` belong to the
+button that started the drag.
 
 ## Milestones
 Every `?` in `docs/parity.md` is confirmed at the proposed number. The three
