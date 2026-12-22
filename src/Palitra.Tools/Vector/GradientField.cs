@@ -59,7 +59,10 @@ internal readonly struct GradientField
             GradientShape.Spiral => Vectors.SquareRoot(along * along + across * across) + Turn(across, along) * winding,
             _ => Vectors.SquareRoot(along * along + across * across) + Turn(-across, along) * winding,
         };
-        t = _repeat switch
+        // A conical sweep never leaves the ramp, and wrapping would turn its very end
+        // back into its start.
+        var repeat = _shape == GradientShape.Conical ? GradientRepeat.None : _repeat;
+        t = repeat switch
         {
             GradientRepeat.Wrap => t - Vectors.Floor(t),
             GradientRepeat.Mirror =>

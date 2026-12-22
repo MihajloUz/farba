@@ -260,4 +260,16 @@ public class GradientToolTests
         // The rows just above and below the line to the end.
         for (int x = 70; x < 101; x++) Assert.InRange(Gray(x, 49) - Gray(x, 51), -20, 20);
     }
+
+    [Fact]
+    public void A_wrapped_conical_gradient_has_no_line_opposite_the_drag()
+    {
+        _canvas.Context.GradientShape = GradientShape.Conical;
+        _canvas.Context.GradientRepeat = GradientRepeat.Wrap;
+
+        Drag(50.5, 50.5, 90.5, 50.5);
+
+        // Pixel centres lie exactly on the ray to the left, where the sweep ends.
+        for (int x = 0; x < 50; x++) Assert.Equal(255, Gray(x, 50));
+    }
 }
