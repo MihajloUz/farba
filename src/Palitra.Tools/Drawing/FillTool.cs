@@ -26,6 +26,7 @@ public sealed class FillTool(
         public int X, Y;
         public bool Secondary, Flip;
         public RectI Painted;
+        public (int, FloodMode, SampleSource, ToleranceAlpha, bool) Settings;
     }
 
     private Live? _live;
@@ -50,16 +51,26 @@ public sealed class FillTool(
             X = x, Y = y, Secondary = input.Secondary, Flip = input.Shift,
         };
         context.ColorsChanged += Refresh;
+        context.SettingsChanged += OnSettingsChanged;
         Refresh();
     }
 
     public void PointerMove(ToolInput input) { }
     public void PointerUp(ToolInput input) { }
 
-    /// <summary>Redoes the live fill with the current settings.</summary>
-    public void Refresh()
+    private (int, FloodMode, SampleSource, ToleranceAlpha, bool) FillSettings =>
+        (context.Tolerance, context.FloodMode, context.SampleSource, context.ToleranceAlpha, context.Overwrite);
+
+    private void OnSettingsChanged()
+    {
+        // Brush settings and the like would cost a full refill for nothing.
+        if (_live is { } live && live.Settings != FillSettings) Refresh();
+    }
+
+    private void Refresh()
     {
         if (_live is not { } live) return;
+        live.Settings = FillSettings;
         var target = live.Edit.Target;
 
         var old = live.Painted;
@@ -111,6 +122,7 @@ public sealed class FillTool(
     {
         if (_live is null) return;
         context.ColorsChanged -= Refresh;
+        context.SettingsChanged -= OnSettingsChanged;
         _live.Edit.Dispose();
         _live = null;
     }

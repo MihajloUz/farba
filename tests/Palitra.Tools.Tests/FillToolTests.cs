@@ -141,14 +141,13 @@ public class FillToolTests
     }
 
     [Fact]
-    public void Refresh_applies_a_new_tolerance_and_can_shrink_the_fill()
+    public void A_new_tolerance_repaints_and_can_shrink_the_fill()
     {
         _canvas.Context.Tolerance = 100;
         var tool = Click(2, 2);
         Assert.Equal(200, Reds);
 
         _canvas.Context.Tolerance = 0;
-        tool.Refresh();
 
         Assert.Equal(100, Reds);
         Assert.Equal(Black, _canvas.Surface[10, 0]);
@@ -203,5 +202,27 @@ public class FillToolTests
         Click(2, 2);
 
         Assert.Equal(50, Reds);
+    }
+
+    [Fact]
+    public void Flood_mode_change_repaints_the_live_fill()
+    {
+        Click(2, 2);
+
+        _canvas.Context.FloodMode = FloodMode.Global;
+
+        Assert.Equal(190, Reds);
+        Assert.Single(_canvas.Edits);
+    }
+
+    [Fact]
+    public void Finished_fill_ignores_later_settings()
+    {
+        Click(2, 2).Finish();
+
+        _canvas.Context.FloodMode = FloodMode.Global;
+        _canvas.Context.Primary = Black;
+
+        Assert.Equal(100, Reds);
     }
 }
