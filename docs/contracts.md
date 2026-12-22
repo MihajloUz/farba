@@ -180,7 +180,7 @@ would likely fix in milestone 3:
 - Emoji are drawn in one color.
 - A joined emoji, such as a family, shows as its separate people. The caret and Delete still
   treat it as one character.
-- A skin tone the font cannot draw is left off.
+- Skin tones are left off.
 
 ## Milestones
 Every `?` in `docs/parity.md` is confirmed at the proposed number. The three

@@ -412,4 +412,19 @@ public class TextToolTests
         Assert.InRange((mark.Min(p => p.X) + mark.Max(p => p.X)) / 2.0, middle - 5, middle + 5);
         Assert.True(mark.Max(p => p.Y) < bare.Min(p => p.Y), "the mark runs into the letter");
     }
+
+    // Each step back used to read the text from its start: seconds in a very long word.
+    [Fact]
+    public void Word_jumps_stay_quick_in_a_very_long_word()
+    {
+        Start(new string('a', 8000));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        Key(TextKey.Left, ctrl: true);
+        Key(TextKey.Right, ctrl: true);
+        Key(TextKey.Left, ctrl: true, shift: true);
+
+        Assert.True(clock.Elapsed.TotalMilliseconds < 500, $"{clock.Elapsed.TotalMilliseconds:F0} ms");
+        Assert.Equal(8000, _tool.SelectedText.Length);
+    }
 }
