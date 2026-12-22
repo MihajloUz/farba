@@ -107,7 +107,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e)
         {
-            await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {e.Message.TrimEnd('.')}. "
+            await _dialogs.ShowError($"Could not save {System.IO.Path.GetFileName(path)}. {Reason(e, path)} "
                 + "The picture is still open and not saved.");
             // A file that may not be written can still be saved somewhere else.
             return e is UnauthorizedAccessException && await TrySave(tab, null, offer: offer);
@@ -141,6 +141,16 @@ public sealed partial class MainWindow
         return loss.Result == SaveResult.LayersLost
             ? $"The layers are not in {file}."
             : $"The see-through areas are white in {file}.";
+    }
+
+    private static string Reason(Exception e, string path)
+    {
+        // ENOSPC and EDQUOT on Linux, then the two Windows codes for a full disk. The system's
+        // text names our temporary file, which means nothing to the person saving.
+        if (e is IOException { HResult: 28 or 122 or unchecked((int)0x80070070) or unchecked((int)0x80070027) })
+            return $"There is not enough space in {System.IO.Path.GetDirectoryName(path)}. "
+                + "Free some space there or save somewhere else.";
+        return e.Message.TrimEnd('.') + ".";
     }
 
     /// <summary>A name whose format keeps what the picture holds, or what the last save dropped.</summary>
