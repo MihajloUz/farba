@@ -175,6 +175,22 @@ public sealed class ImageFileTests : IDisposable
     }
 
     [Fact]
+    public void The_temporary_file_is_never_more_open_than_the_target()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var path = File_("a.png");
+        Save(Sample(), path);
+        const UnixFileMode mine = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        File.SetUnixFileMode(path, mine);
+
+        UnixFileMode? duringWrite = null;
+        AtomicFile.Write(path, _ =>
+            duringWrite = File.GetUnixFileMode(Assert.Single(Directory.GetFiles(_folder, "*.tmp"))));
+
+        Assert.Equal(mine, duringWrite);
+    }
+
+    [Fact]
     public void Saving_over_a_file_keeps_its_permissions_and_follows_links()
     {
         if (OperatingSystem.IsWindows()) return;

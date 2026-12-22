@@ -12,15 +12,24 @@ internal static class AtomicFile
         var target = file.LinkTarget is null ? file.FullName : file.ResolveLinkTarget(returnFinalTarget: true)!.FullName;
         var temporary = Path.Combine(
             Path.GetDirectoryName(target)!, $".{Path.GetFileName(target)}.{Path.GetRandomFileName()}.tmp");
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        UnixFileMode? mode = null;
+        if (!OperatingSystem.IsWindows() && File.Exists(target))
+        {
+            mode = File.GetUnixFileMode(target);
+            // Set at creation, so the content is never readable by more users than before.
+            options.UnixCreateMode = mode;
+        }
+
         try
         {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+            using (var stream = new FileStream(temporary, options))
             {
                 write(stream);
                 stream.Flush(flushToDisk: true);
             }
-            if (!OperatingSystem.IsWindows() && File.Exists(target))
-                File.SetUnixFileMode(temporary, File.GetUnixFileMode(target));
+            // The umask can remove bits at creation, so set the mode again.
+            if (!OperatingSystem.IsWindows() && mode is { } exact) File.SetUnixFileMode(temporary, exact);
             File.Move(temporary, target, overwrite: true);
         }
         finally
