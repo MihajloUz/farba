@@ -13,5 +13,7 @@ public static class EffectCatalog
         new Median(),
         new ReduceNoise(),
         new Sharpen(),
+        new Vignette(),
+        new Pixelate(),
     ];
 }
