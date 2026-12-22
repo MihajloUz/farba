@@ -150,6 +150,17 @@ public class ImageOperationTests
     }
 
     [Theory]
+    [InlineData(1, 40000, 20000, 1)]
+    [InlineData(40000, 1, 1, 20000)]
+    public void Resizing_between_very_long_and_very_wide_works(int w, int h, int newWidth, int newHeight)
+    {
+        var d = new Document(w, h);
+        Fill(d.Layers[0].Surface, Blue);
+        d.Resize(newWidth, newHeight, Resampling.Bilinear);
+        Assert.All(Pixels(d.Layers[0].Surface), px => Assert.Equal(Blue, px));
+    }
+
+    [Theory]
     [InlineData(0, 5)]
     [InlineData(5, -1)]
     [InlineData(70000, 5)]

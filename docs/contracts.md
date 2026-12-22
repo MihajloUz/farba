@@ -55,6 +55,31 @@ void FillSelection(Bgra color)
 void Paste(Surface pixels, int x, int y)         // into the active layer, selects the pasted area
 ```
 
+## Files (`Palitra.IO`)
+```csharp
+Document ImageFile.Load(string path)
+void ImageFile.Save(Document document, string path, SaveOptions options)
+sealed record SaveOptions { int Quality = 95; bool Lossless = false; }
+sealed class ImageFormatException : Exception
+```
+- `Load` judges the type by content: PNG, JPEG, BMP, WebP or `.palitra`. It
+  applies a JPEG's camera orientation. The result is not dirty.
+- `Save` picks the format from the extension (`.palitra`, `.png`, `.jpg`,
+  `.jpeg`, `.bmp`, `.webp`) and calls `MarkSaved`. Every format except
+  `.palitra` holds the flattened image, so the app asks before saving layers to
+  one.
+- JPEG and BMP have no transparency: the image is blended over white. BMP is
+  written as 24-bit.
+- `Quality` is 1 to 100, for JPEG and lossy WebP. Other values throw
+  `ArgumentOutOfRangeException` when set. `Lossless` applies to WebP.
+- A save that fails leaves the old file unchanged.
+- `ImageFormatException`: unreadable content, an unsupported extension, or an
+  image too large for the format. Its message is meant for the user.
+- Missing files, full disks and permissions stay `IOException` or
+  `UnauthorizedAccessException`. The app catches those too.
+- Limits: 65535 pixels per side, 250 megapixels per image, and 1000 layers or
+  1000 megapixels across all layers in a `.palitra` file.
+
 ## History
 - `Entries` lists every step, oldest first. Those from `Position` on are undone.
 - `CanUndo`, `CanRedo` and the `Changed` event drive the History panel.

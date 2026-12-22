@@ -208,7 +208,13 @@ public class HistoryTests
         Assert.Equal(2, changes);
         Assert.Equal(commit && paints, d.History.CanUndo);
     }
+}
 
+/// <summary>Measures the whole heap, so no other test may run beside it.</summary>
+[CollectionDefinition(nameof(MemoryTests), DisableParallelization = true)]
+[Collection(nameof(MemoryTests))]
+public class MemoryTests
+{
     [Fact]
     public void A_full_canvas_stroke_keeps_one_copy_of_the_pixels()
     {
@@ -217,7 +223,8 @@ public class HistoryTests
         long before = GC.GetTotalMemory(forceFullCollection: true);
         using (var edit = d.BeginEdit("Stroke"))
         {
-            Scribble(edit, new RectI(0, 0, 2000, 1500), Red);
+            edit.Touch(new RectI(0, 0, 2000, 1500));
+            Fill(edit.Target, Red);
             edit.Commit();
         }
         long kept = GC.GetTotalMemory(forceFullCollection: true) - before;
@@ -226,7 +233,7 @@ public class HistoryTests
         for (int i = 0; i < 3; i++)
         {
             d.History.Undo();
-            Assert.Equal(default(Bgra) with { A = 0 }, d.Layers[0].Surface[1999, 1499]);
+            Assert.Equal(default, d.Layers[0].Surface[1999, 1499]);
             d.History.Redo();
             Assert.Equal(Red, d.Layers[0].Surface[1999, 1499]);
         }
