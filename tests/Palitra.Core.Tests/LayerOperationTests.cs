@@ -11,8 +11,8 @@ public class LayerOperationTests
     private static Document ThreeLayers()
     {
         var d = new Document(4, 4);
-        d.AddLayer("B");
-        d.AddLayer("C");
+        d.AddLayer();
+        d.AddLayer();
         return d;
     }
 
@@ -21,16 +21,35 @@ public class LayerOperationTests
     {
         var d = ThreeLayers();
         d.ActiveLayerIndex = 0;
-        d.AddLayer("D");
-        Assert.Equal("Background,D,B,C", Names(d));
+        d.AddLayer();
+        Assert.Equal("Background,Layer 4,Layer 2,Layer 3", Names(d));
         Assert.Equal(1, d.ActiveLayerIndex);
         Assert.Equal(default, d.Layers[1].Surface[0, 0]);
 
         d.History.Undo();
-        Assert.Equal("Background,B,C", Names(d));
+        Assert.Equal("Background,Layer 2,Layer 3", Names(d));
         Assert.Equal(0, d.ActiveLayerIndex);
         d.History.Redo();
-        Assert.Equal("Background,D,B,C", Names(d));
+        Assert.Equal("Background,Layer 4,Layer 2,Layer 3", Names(d));
+    }
+
+    [Fact]
+    public void A_pasted_layer_holds_the_pixels_at_the_offset_and_clips_the_rest()
+    {
+        var d = new Document(4, 4);
+        var pixels = new Surface(3, 3);
+        Fill(pixels, Red);
+        d.AddLayer("Pasted", pixels, 2, -1);
+
+        var layer = d.Layers[1];
+        Assert.Equal("Pasted", layer.Name);
+        Assert.Equal(1, d.ActiveLayerIndex);
+        Assert.Equal(Red, layer.Surface[2, 0]);
+        Assert.Equal(Red, layer.Surface[3, 1]);
+        Assert.Equal(default, layer.Surface[1, 0]);
+        Assert.Equal(default, layer.Surface[2, 2]);
+        d.History.Undo();
+        Assert.Single(d.Layers);
     }
 
     [Fact]
@@ -39,7 +58,7 @@ public class LayerOperationTests
         var d = ThreeLayers();
         var removed = d.Layers[2];
         d.DeleteLayer(2);
-        Assert.Equal("Background,B", Names(d));
+        Assert.Equal("Background,Layer 2", Names(d));
         Assert.Equal(1, d.ActiveLayerIndex);
         d.History.Undo();
         Assert.Same(removed, d.Layers[2]);
@@ -59,7 +78,7 @@ public class LayerOperationTests
     public void Duplicate_copies_properties_and_does_not_share_pixels()
     {
         var d = new Document(2, 2);
-        d.SetLayerProperties(0, "Sky", visible: false, opacity: 100, BlendMode.Screen);
+        d.SetLayerProperties(0, new("Sky", false, 100, BlendMode.Screen));
         d.DuplicateLayer(0);
 
         var copy = d.Layers[1];
@@ -74,19 +93,19 @@ public class LayerOperationTests
     {
         var d = ThreeLayers();
         d.MoveLayer(0, 2);
-        Assert.Equal("B,C,Background", Names(d));
+        Assert.Equal("Layer 2,Layer 3,Background", Names(d));
         Assert.Equal(2, d.ActiveLayerIndex);
         d.History.Undo();
-        Assert.Equal("Background,B,C", Names(d));
+        Assert.Equal("Background,Layer 2,Layer 3", Names(d));
     }
 
     [Fact]
     public void Properties_undo_and_unchanged_properties_add_no_entry()
     {
         var d = new Document(2, 2);
-        d.SetLayerProperties(0, "Background", true, 255, BlendMode.Normal);
+        d.SetLayerProperties(0, new("Background", true, 255, BlendMode.Normal));
         Assert.Empty(d.History.Entries);
-        d.SetLayerProperties(0, "Sky", false, 10, BlendMode.Xor);
+        d.SetLayerProperties(0, new("Sky", false, 10, BlendMode.Xor));
         d.History.Undo();
         var l = d.Layers[0];
         Assert.Equal(("Background", true, (byte)255, BlendMode.Normal), (l.Name, l.Visible, l.Opacity, l.BlendMode));
@@ -99,9 +118,9 @@ public class LayerOperationTests
     {
         var d = new Document(2, 1);
         Fill(d.Layers[0].Surface, White);
-        d.AddLayer("Top");
+        d.AddLayer();
         Fill(d.Layers[1].Surface, Black);
-        d.SetLayerProperties(1, "Top", true, 128, BlendMode.Normal);
+        d.SetLayerProperties(1, new("Top", true, 128, BlendMode.Normal));
         var expected = new Surface(2, 1);
         Compositor.Render(d, new RectI(0, 0, 2, 1), expected);
         var lowerBefore = Pixels(d.Layers[0].Surface);
@@ -124,7 +143,7 @@ public class LayerOperationTests
     public void Earlier_pixel_edits_still_undo_after_a_merge_is_undone()
     {
         var d = new Document(2, 2);
-        d.AddLayer("Top");
+        d.AddLayer();
         d.ActiveLayerIndex = 0;
         Paint(d, 0, 0, Red);
         d.MergeLayerDown(1);
@@ -149,12 +168,12 @@ public class LayerOperationTests
     public void Flip_layer_changes_only_that_layer()
     {
         var d = new Document(3, 2);
-        d.AddLayer("Top");
+        d.AddLayer();
         Fill(d.Layers[0].Surface, White);
         Paint(d, 0, 0, Red);
-        d.FlipLayer(1, horizontal: true);
+        d.FlipLayer(1, FlipAxis.Horizontal);
         Assert.Equal(Red, d.Layers[1].Surface[2, 0]);
-        d.FlipLayer(1, horizontal: false);
+        d.FlipLayer(1, FlipAxis.Vertical);
         Assert.Equal(Red, d.Layers[1].Surface[2, 1]);
         Assert.Equal(White, d.Layers[0].Surface[0, 0]);
         d.History.Undo();
@@ -172,7 +191,7 @@ public class LayerOperationTests
         var areas = new List<RectI>();
         d.Invalidated += areas.Add;
 
-        d.AddLayer("Top");
+        d.AddLayer();
         edit.Commit();
 
         Assert.Equal(default, d.Layers[0].Surface[0, 0]);

@@ -2,10 +2,10 @@ namespace Palitra.Core;
 
 internal static class Resampler
 {
-    public static Surface Resize(Surface source, int width, int height, Resampling resampling)
+    public static Surface Resize(Surface source, int width, int height, Resampling mode)
     {
         var result = new Surface(width, height);
-        if (resampling == Resampling.Nearest)
+        if (mode == Resampling.Nearest)
         {
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
@@ -13,10 +13,10 @@ internal static class Resampler
             return result;
         }
 
-        // Two passes of a triangle filter: across, then down. Colours are weighted by
+        // Two filter passes, across then down. Shrinking widens the filter. Colors are weighted by
         // alpha so that invisible pixels do not tint their neighbours.
-        var across = Weights(source.Width, width);
-        var down = Weights(source.Height, height);
+        var across = Weights(source.Width, width, mode);
+        var down = Weights(source.Height, height, mode);
         var middle = new float[checked(width * source.Height * 4)];
 
         Parallel.For(0, source.Height, y =>
@@ -63,10 +63,11 @@ internal static class Resampler
     private static byte Byte(float value) => (byte)Math.Clamp(value + 0.5f, 0, 255);
 
     /// <summary>For each output position, the first input position and the weights from there.</summary>
-    private static (int First, float[] Weights)[] Weights(int from, int to)
+    private static (int First, float[] Weights)[] Weights(int from, int to, Resampling mode)
     {
         double scale = (double)from / to;
-        double radius = Math.Max(1, scale);
+        double stretch = Math.Max(1, scale);
+        double radius = stretch * (mode == Resampling.Bicubic ? 2 : 1);
         var all = new (int, float[])[to];
         for (int i = 0; i < to; i++)
         {
@@ -76,10 +77,18 @@ internal static class Resampler
             var weights = new float[last - first + 1];
             double total = 0;
             for (int j = first; j <= last; j++)
-                total += weights[j - first] = (float)(1 - Math.Abs(j - centre) / radius);
+                total += weights[j - first] = (float)Kernel(Math.Abs(j - centre) / stretch, mode);
             for (int j = 0; j < weights.Length; j++) weights[j] = (float)(weights[j] / total);
             all[i] = (first, weights);
         }
         return all;
+    }
+
+    /// <summary>Triangle for bilinear, Catmull-Rom for bicubic.</summary>
+    private static double Kernel(double t, Resampling mode)
+    {
+        if (mode != Resampling.Bicubic) return Math.Max(0, 1 - t);
+        if (t < 1) return (1.5 * t - 2.5) * t * t + 1;
+        return t < 2 ? ((-0.5 * t + 2.5) * t - 4) * t + 2 : 0;
     }
 }

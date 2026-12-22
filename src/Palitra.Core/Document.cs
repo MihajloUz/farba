@@ -68,7 +68,7 @@ public sealed partial class Document
             _activeLayer = value;
         }
     }
-    public Selection Selection { get; } = new(SelectionMask.None);
+    public Selection Selection { get; } = new(SelectionData.None);
     public History History { get; }
     public bool IsDirty => History.IsDirty;
 
@@ -85,8 +85,12 @@ public sealed partial class Document
     public IEditTransaction BeginEdit(string name)
     {
         CancelPendingEdit();
-        return _pending = new EditTransaction(this, _layers[ActiveLayerIndex], name);
+        var edit = _pending = new EditTransaction(this, _layers[ActiveLayerIndex], name);
+        History.RaiseChanged();
+        return edit;
     }
+
+    internal bool HasPendingEdit => _pending is not null;
 
     internal bool CancelPendingEdit()
     {

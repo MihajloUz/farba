@@ -1,38 +1,50 @@
 namespace Palitra.Core;
 
-public enum SelectionMode
+/// <summary>A canvas-sized shape to combine with the selection. 0 is unselected, 255 fully selected.</summary>
+public sealed class SelectionMask(int width, int height)
 {
-    Replace, Add, Subtract, Intersect,
-    /// <summary>Selects what is in exactly one of the old and new shapes.</summary>
-    Invert,
+    private readonly byte[] _coverage = new byte[checked(width * height)];
+
+    public int Width { get; } = width;
+    public int Height { get; } = height;
+
+    public byte this[int x, int y]
+    {
+        get => _coverage[Index(x, y)];
+        set => _coverage[Index(x, y)] = value;
+    }
+
+    private int Index(int x, int y)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)x, (uint)Width, nameof(x));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)y, (uint)Height, nameof(y));
+        return y * Width + x;
+    }
 }
 
 /// <summary>An empty selection means the whole canvas is editable.</summary>
 public sealed class Selection
 {
-    internal Selection(SelectionMask mask) => Mask = mask;
+    internal Selection(SelectionData mask) => Mask = mask;
 
     /// <summary>Replaced as a whole, never changed in place.</summary>
-    internal SelectionMask Mask { get; set; }
+    internal SelectionData Mask { get; set; }
 
     public bool IsEmpty => Mask.Bounds.IsEmpty;
     public RectI Bounds => Mask.Bounds;
 
     /// <summary>0 is unselected, 255 fully selected.</summary>
     public byte Coverage(int x, int y) => Mask.Coverage(x, y);
-
-    /// <summary>A copy that later changes to the document leave alone.</summary>
-    public Selection Snapshot() => new(Mask);
 }
 
-internal sealed class SelectionMask
+internal sealed class SelectionData
 {
-    public static readonly SelectionMask None = new(null, 0, default);
+    public static readonly SelectionData None = new(null, 0, default);
 
     private readonly byte[]? _coverage;
     private readonly int _width;
 
-    private SelectionMask(byte[]? coverage, int width, RectI bounds)
+    private SelectionData(byte[]? coverage, int width, RectI bounds)
     {
         _coverage = coverage;
         _width = width;
@@ -49,7 +61,7 @@ internal sealed class SelectionMask
     }
 
     /// <summary>Builds a canvas mask and finds its tight bounds.</summary>
-    public static SelectionMask Create(int width, int height, Func<int, int, byte> coverage)
+    public static SelectionData Create(int width, int height, Func<int, int, byte> coverage)
     {
         var data = new byte[width * height];
         int left = width, top = height, right = -1, bottom = -1;
@@ -64,10 +76,10 @@ internal sealed class SelectionMask
                 top = Math.Min(top, y);
                 bottom = y;
             }
-        return right < 0 ? None : new SelectionMask(data, width, new RectI(left, top, right - left + 1, bottom - top + 1));
+        return right < 0 ? None : new SelectionData(data, width, new RectI(left, top, right - left + 1, bottom - top + 1));
     }
 
-    public bool SameAs(SelectionMask other) =>
+    public bool SameAs(SelectionData other) =>
         ReferenceEquals(this, other)
         || (Bounds == other.Bounds && _width == other._width
             && _coverage.AsSpan().SequenceEqual(other._coverage));

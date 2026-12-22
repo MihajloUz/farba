@@ -4,7 +4,9 @@ public enum Rotation { Clockwise90, CounterClockwise90, Half }
 
 public enum Anchor { TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight }
 
-public enum Resampling { Smooth, Nearest }
+public enum Resampling { Nearest, Bilinear, Bicubic }
+
+public enum FlipAxis { Horizontal, Vertical }
 
 /// <summary>Operations on the whole image. All of them clear the selection.</summary>
 public sealed partial class Document
@@ -16,13 +18,6 @@ public sealed partial class Document
         width is > 0 and <= MaxDimension && height is > 0 and <= MaxDimension
         && (long)width * height <= MaxPixels;
 
-    public void Crop(RectI area)
-    {
-        area = area.Intersect(CanvasBounds);
-        if (area.IsEmpty || area == CanvasBounds) return;
-        Replace("Crop", area.Width, area.Height, (layer, _) => Copy(layer.Surface, area));
-    }
-
     /// <summary>Crops to the selection's bounds and makes unselected pixels transparent.</summary>
     public void CropToSelection()
     {
@@ -32,22 +27,16 @@ public sealed partial class Document
         Replace("Crop to selection", area.Width, area.Height, (layer, _) =>
         {
             var result = Copy(layer.Surface, area);
-            for (int y = 0; y < area.Height; y++)
-                for (int x = 0; x < area.Width; x++)
-                {
-                    var p = result[x, y];
-                    byte coverage = selection.Coverage(area.X + x, area.Y + y);
-                    result[x, y] = p with { A = (byte)((p.A * coverage + 127) / 255) };
-                }
+            Mask(result, area, selection);
             return result;
         });
     }
 
-    public void ResizeImage(int width, int height, Resampling resampling = Resampling.Smooth)
+    public void Resize(int width, int height, Resampling mode)
     {
         CheckSize(width, height);
         if (width == Width && height == Height) return;
-        Replace("Resize image", width, height, (layer, _) => Resampler.Resize(layer.Surface, width, height, resampling));
+        Replace("Resize image", width, height, (layer, _) => Resampler.Resize(layer.Surface, width, height, mode));
     }
 
     /// <summary>Changes the canvas without scaling. New space on the bottom layer gets <paramref name="fill"/>.</summary>
@@ -82,13 +71,13 @@ public sealed partial class Document
         Reversible("Rotate", d => d.RotateAll(rotation), d => d.RotateAll(inverse));
     }
 
-    public void FlipImage(bool horizontal)
+    public void Flip(FlipAxis axis)
     {
-        Reversible(horizontal ? "Flip horizontal" : "Flip vertical", Flip, Flip);
+        Reversible(axis == FlipAxis.Horizontal ? "Flip horizontal" : "Flip vertical", FlipAll, FlipAll);
 
-        void Flip(Document d)
+        void FlipAll(Document d)
         {
-            foreach (var layer in d._layers) layer.Surface.Flip(horizontal);
+            foreach (var layer in d._layers) layer.Surface.Flip(axis);
         }
     }
 
@@ -107,7 +96,7 @@ public sealed partial class Document
             for (int i = 0; i < surfaces.Length; i++) _layers[i].Surface = surfaces[i];
             Width = width;
             Height = height;
-            SetMask(SelectionMask.None);
+            SetMask(SelectionData.None);
         });
     }
 

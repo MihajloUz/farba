@@ -27,14 +27,23 @@ internal sealed class Tile(RectI area, Bgra[] before)
 internal sealed class EditTransaction(Document document, Layer layer, string name) : IEditTransaction
 {
     private readonly Dictionary<(int, int), Tile> _tiles = [];
-    private readonly SelectionMask _selection = document.Selection.Mask;
+    private readonly SelectionData _selection = document.Selection.Mask;
     private bool _ended;
 
-    public Surface Target { get; } = layer.Surface;
+    private readonly Surface _target = layer.Surface;
+
+    public Surface Target
+    {
+        get
+        {
+            ThrowIfEnded();
+            return _target;
+        }
+    }
 
     public void Touch(RectI area)
     {
-        if (_ended) return;
+        ThrowIfEnded();
         area = area.Intersect(document.CanvasBounds);
         if (area.IsEmpty) return;
 
@@ -44,7 +53,7 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
                 if (_tiles.ContainsKey((tx, ty))) continue;
                 var tileArea = new RectI(tx * Tile.Size, ty * Tile.Size, Tile.Size, Tile.Size)
                     .Intersect(document.CanvasBounds);
-                _tiles.Add((tx, ty), new Tile(tileArea, Tile.Read(Target, tileArea)));
+                _tiles.Add((tx, ty), new Tile(tileArea, Tile.Read(_target, tileArea)));
             }
 
         document.Invalidate(area);
@@ -56,12 +65,16 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
         End();
         var selection = document.Selection.Mask;
         bool selectionChanged = !selection.SameAs(_selection);
-        if (_tiles.Count == 0 && !selectionChanged) return;
+        if (_tiles.Count == 0 && !selectionChanged)
+        {
+            document.History.RaiseChanged();
+            return;
+        }
 
         Tile[] tiles = [.. _tiles.Values];
         foreach (var tile in tiles)
         {
-            tile.After = Tile.Read(Target, tile.Area);
+            tile.After = Tile.Read(_target, tile.Area);
             document.Invalidate(tile.Area);
         }
         document.History.Push(new PixelEntry(name, layer, tiles, _selection, selection));
@@ -74,9 +87,15 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
         document.SetMask(_selection);
         foreach (var tile in _tiles.Values)
         {
-            tile.Write(Target, tile.Before);
+            tile.Write(_target, tile.Before);
             document.Invalidate(tile.Area);
         }
+        document.History.RaiseChanged();
+    }
+
+    private void ThrowIfEnded()
+    {
+        if (_ended) throw new InvalidOperationException("This edit was already committed or cancelled.");
     }
 
     private void End()
@@ -87,14 +106,14 @@ internal sealed class EditTransaction(Document document, Layer layer, string nam
 }
 
 internal sealed class PixelEntry(
-    string name, Layer layer, Tile[] tiles, SelectionMask selectionBefore, SelectionMask selectionAfter) : IHistoryEntry
+    string name, Layer layer, Tile[] tiles, SelectionData selectionBefore, SelectionData selectionAfter) : IHistoryEntry
 {
     public string Name => name;
 
     public void Undo(Document document) => Apply(document, t => t.Before, selectionBefore);
     public void Redo(Document document) => Apply(document, t => t.After, selectionAfter);
 
-    private void Apply(Document document, Func<Tile, Bgra[]> pixels, SelectionMask selection)
+    private void Apply(Document document, Func<Tile, Bgra[]> pixels, SelectionData selection)
     {
         if (!selectionBefore.SameAs(selectionAfter)) document.SetMask(selection);
         foreach (var tile in tiles)

@@ -158,6 +158,54 @@ public class HistoryTests
 
         var dirty = areas.Aggregate((a, b) => a.Union(b));
         Assert.Equal(dirty, dirty.Union(new RectI(70, 80, 1, 1)));
+        Assert.Equal(3, changes);
+    }
+
+    [Fact]
+    public void A_cancelled_edit_cannot_write_to_the_layer_any_more()
+    {
+        var d = new Document(8, 8);
+        var edit = d.BeginEdit("Stroke");
+        Scribble(edit, new RectI(2, 2, 3, 3), Blue);
+        d.History.Undo();
+
+        Assert.Throws<InvalidOperationException>(() => edit.Touch(new RectI(0, 0, 1, 1)));
+        Assert.Throws<InvalidOperationException>(() => edit.Target);
+        edit.Commit();
+        edit.Dispose();
+        edit.Dispose();
+        Assert.Empty(d.History.Entries);
+    }
+
+    [Fact]
+    public void A_committed_edit_cannot_write_to_the_layer_any_more()
+    {
+        var d = new Document(8, 8);
+        var edit = d.BeginEdit("Stroke");
+        edit.Commit();
+        Assert.Throws<InvalidOperationException>(() => edit.Touch(new RectI(0, 0, 1, 1)));
+        Assert.Throws<InvalidOperationException>(() => edit.Target);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void Undo_is_offered_and_changes_reported_around_an_unfinished_edit(bool commit, bool paints)
+    {
+        var d = new Document(8, 8);
+        int changes = 0;
+        d.History.Changed += () => changes++;
+
+        using (var edit = d.BeginEdit("Stroke"))
+        {
+            Assert.True(d.History.CanUndo);
+            Assert.Equal(1, changes);
+            if (paints) Scribble(edit, new RectI(0, 0, 2, 2), Red);
+            if (commit) edit.Commit();
+        }
+
         Assert.Equal(2, changes);
+        Assert.Equal(commit && paints, d.History.CanUndo);
     }
 }

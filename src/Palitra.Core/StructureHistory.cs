@@ -2,7 +2,7 @@ namespace Palitra.Core;
 
 /// <summary>Size, layer list and selection at one moment. Surfaces are referenced, not copied.</summary>
 internal sealed record DocumentState(
-    int Width, int Height, (Layer Layer, Surface Surface)[] Layers, int ActiveLayer, SelectionMask Selection);
+    int Width, int Height, (Layer Layer, Surface Surface)[] Layers, int ActiveLayer, SelectionData Selection);
 
 public sealed partial class Document
 {
@@ -52,7 +52,7 @@ internal sealed class StructureEntry(string name, DocumentState before, Document
 }
 
 internal sealed class ReversibleEntry(
-    string name, Action<Document> apply, Action<Document> reverse, SelectionMask selection) : IHistoryEntry
+    string name, Action<Document> apply, Action<Document> reverse, SelectionData selection) : IHistoryEntry
 {
     public string Name => name;
 
@@ -66,7 +66,7 @@ internal sealed class ReversibleEntry(
     public void Redo(Document document)
     {
         apply(document);
-        document.SetMask(SelectionMask.None);
+        document.SetMask(SelectionData.None);
         document.Invalidate(document.CanvasBounds);
     }
 }

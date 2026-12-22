@@ -3,20 +3,24 @@ namespace Palitra.Core;
 public sealed partial class Document
 {
     /// <summary>Adds a transparent layer above the active one and makes it active.</summary>
-    public void AddLayer(string? name = null) =>
-        InsertLayer(new Layer(name ?? $"Layer {_layers.Count + 1}", new Surface(Width, Height)), "Add layer");
+    public void AddLayer() =>
+        InsertLayer("Add layer", new Layer($"Layer {_layers.Count + 1}", new Surface(Width, Height)));
 
-    /// <summary>Puts a document-sized layer above the active one and makes it active.</summary>
-    public void InsertLayer(Layer layer, string entryName = "Insert layer")
+    /// <summary>Adds a layer holding <paramref name="pixels"/> at (x, y). Pixels off the canvas are dropped.</summary>
+    public void AddLayer(string name, Surface pixels, int x, int y)
     {
-        if (layer.Surface.Width != Width || layer.Surface.Height != Height)
-            throw new ArgumentException("The layer must be the size of the document.", nameof(layer));
-        ChangeStructure(entryName, () =>
-        {
-            _layers.Insert(ActiveLayerIndex + 1, layer);
-            ActiveLayerIndex++;
-        });
+        var surface = new Surface(Width, Height);
+        var area = new RectI(x, y, pixels.Width, pixels.Height).Intersect(CanvasBounds);
+        for (int row = area.Y; row < area.Y + area.Height; row++)
+            pixels.Row(row - y).Slice(area.X - x, area.Width).CopyTo(surface.Row(row)[area.X..]);
+        InsertLayer("Add layer", new Layer(name, surface));
     }
+
+    private void InsertLayer(string entryName, Layer layer) => ChangeStructure(entryName, () =>
+    {
+        _layers.Insert(ActiveLayerIndex + 1, layer);
+        ActiveLayerIndex++;
+    });
 
     public void DeleteLayer(int index)
     {
@@ -102,28 +106,27 @@ public sealed partial class Document
         });
     }
 
-    public void SetLayerProperties(int index, string name, bool visible, byte opacity, BlendMode blendMode)
+    public void SetLayerProperties(int index, LayerProperties p)
     {
         CheckLayer(index);
         CancelPendingEdit();
         var layer = _layers[index];
         var before = new LayerProperties(layer.Name, layer.Visible, layer.Opacity, layer.BlendMode);
-        var after = new LayerProperties(name, visible, opacity, blendMode);
-        if (before == after) return;
+        if (before == p) return;
 
-        var entry = new LayerPropertiesEntry(layer, before, after);
+        var entry = new LayerPropertiesEntry(layer, before, p);
         entry.Redo(this);
         History.Push(entry);
     }
 
-    public void FlipLayer(int index, bool horizontal)
+    public void FlipLayer(int index, FlipAxis axis)
     {
         CheckLayer(index);
         CancelPendingEdit();
         var layer = _layers[index];
         Reversible("Flip layer", Flip, Flip);
 
-        void Flip(Document _) => layer.Surface.Flip(horizontal);
+        void Flip(Document _) => layer.Surface.Flip(axis);
     }
 
     private void CheckLayer(int index)
@@ -133,7 +136,7 @@ public sealed partial class Document
     }
 }
 
-internal readonly record struct LayerProperties(string Name, bool Visible, byte Opacity, BlendMode BlendMode);
+public readonly record struct LayerProperties(string Name, bool Visible, byte Opacity, BlendMode BlendMode);
 
 internal sealed class LayerPropertiesEntry(Layer layer, LayerProperties before, LayerProperties after) : IHistoryEntry
 {

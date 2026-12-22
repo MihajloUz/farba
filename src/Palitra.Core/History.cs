@@ -14,10 +14,11 @@ public sealed class History
     /// <summary>Number of entries currently applied.</summary>
     public int Position { get; private set; }
 
-    public bool CanUndo => Position > 0;
+    /// <summary>Also true during an unfinished edit, which <see cref="Undo"/> cancels.</summary>
+    public bool CanUndo => Position > 0 || _document.HasPendingEdit;
     public bool CanRedo => Position < _entries.Count;
 
-    /// <summary>Raised after an entry is added, undone or redone.</summary>
+    /// <summary>Raised when an entry is added, undone or redone, and when an edit begins or ends.</summary>
     public event Action? Changed;
 
     private IHistoryEntry? Current => Position == 0 ? null : _entries[Position - 1];
@@ -25,6 +26,8 @@ public sealed class History
     internal bool IsDirty => !ReferenceEquals(Current, _saved);
 
     internal void MarkSaved() => _saved = Current;
+
+    internal void RaiseChanged() => Changed?.Invoke();
 
     internal void Push(IHistoryEntry entry)
     {
@@ -37,7 +40,7 @@ public sealed class History
     /// <summary>While an edit is unfinished, this only cancels that edit.</summary>
     public void Undo()
     {
-        if (_document.CancelPendingEdit() || !CanUndo) return;
+        if (_document.CancelPendingEdit() || Position == 0) return;
         _entries[--Position].Undo(_document);
         Changed?.Invoke();
     }

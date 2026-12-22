@@ -37,7 +37,7 @@ public class CompositorTests
     public void Hidden_layers_are_skipped() => Assert.Equal(Red, Composite(Red, Blue, visible: false));
 
     [Fact]
-    public void Colour_is_kept_straight_over_transparency()
+    public void Color_is_kept_straight_over_transparency()
     {
         var half = new Bgra(10, 200, 90, 128);
         Assert.Equal(half, Composite(default, half));
