@@ -31,6 +31,9 @@ public sealed partial class MainWindow
                 VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent,
             };
             button.IsEnabled = IsToolAvailable(tool.Id);
+            // The theme fills a disabled toggle grey, which looks like the selected tool.
+            button.Resources["ToggleButtonBackgroundDisabled"] = Brushes.Transparent;
+            if (!button.IsEnabled) button.Opacity = 0.35;
             ToolTip.SetTip(button, $"{tool.Name} ({tool.Key})");
             button.Click += (_, _) => SelectTool(tool.Id);
             _toolButtons[tool.Id] = button;
