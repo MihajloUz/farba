@@ -73,6 +73,33 @@ public class MovePixelsToolTests
     }
 
     [Fact]
+    public void A_ctrl_click_does_not_turn_a_later_move_into_a_copy()
+    {
+        var (d, tool) = Setup();
+        tool.PointerDown(At(12, 12, ctrl: true));
+        tool.PointerUp(At(12, 12, ctrl: true));
+        tool.Drag((12, 12), (32, 12));
+        tool.Finish();
+
+        Assert.Equal(default, Layer(d)[10, 10]);
+        Assert.Equal(Color(10, 10), Layer(d)[30, 10]);
+    }
+
+    [Fact]
+    public void A_ctrl_drag_that_ends_where_it_began_does_not_copy_later()
+    {
+        var (d, tool) = Setup();
+        tool.Drag((12, 12), (32, 12));
+        tool.PointerDown(At(32, 12, ctrl: true));
+        tool.PointerMove(At(32, 32, ctrl: true));
+        tool.PointerUp(At(32, 12, ctrl: true));
+        tool.Finish();
+
+        Assert.Equal(default, Layer(d)[10, 10]);
+        Assert.Equal(Color(10, 10), Layer(d)[30, 10]);
+    }
+
+    [Fact]
     public void Cancel_restores_pixels_and_selection_exactly()
     {
         var (d, tool) = Setup();
