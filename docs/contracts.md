@@ -58,7 +58,8 @@ void Paste(Surface pixels, int x, int y)         // into the active layer, selec
 ## Files (`Palitra.IO`)
 ```csharp
 Document ImageFile.Load(string path)
-bool ImageFile.Save(Document document, string path, SaveOptions options)   // true: fully saved
+SaveResult ImageFile.Save(Document document, string path, SaveOptions options)
+enum SaveResult { Complete, LayersLost, TransparencyLost }
 sealed record SaveOptions { int Quality = 95; bool Lossless = false; }
 sealed class ImageFormatException : Exception
 ```
@@ -68,11 +69,13 @@ sealed class ImageFormatException : Exception
   `.jpeg`, `.bmp`, `.webp`). Every format except
   `.palitra` holds the flattened image, so the app asks before saving layers to
   one.
-- `Save` returns true and calls `MarkSaved` only if the file keeps all the
-  document holds: `.palitra` always, the other formats only for a single visible
-  layer at full opacity with Normal blending. Compression loss still counts as
-  saved. On false the document stays dirty, so the app tells the user that layers
-  were not kept.
+- `Save` calls `MarkSaved` only when it returns `Complete`. Otherwise the
+  document stays dirty and the app says what the file does not hold.
+  - `LayersLost`: a format other than `.palitra`, unless the document is a single
+    visible layer at full opacity with Normal blending.
+  - `TransparencyLost`: JPEG or BMP, and some pixel is not fully opaque, so it was
+    put on white. When both apply, the result is `LayersLost`.
+  - Compression loss in JPEG and WebP still counts as `Complete`.
 - Every format refuses, with `ImageFormatException`, a size that `Load` would
   reject, and leaves the old file untouched.
 - JPEG and BMP have no transparency: the image is blended over white. BMP is

@@ -1,0 +1,102 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Palitra.Core;
+
+namespace Palitra.App;
+
+/// <summary>The second tool bar row. It lists only the settings the active tool reads.</summary>
+internal static class ToolOptions
+{
+    public static IEnumerable<Control> For(string tool, ToolContext c, Action rebuild)
+    {
+        bool painting = tool is "brush" or "eraser";
+        bool selecting = tool is "select-rectangle" or "select-ellipse" or "select-lasso" or "magic-wand";
+        bool matching = tool is "fill" or "magic-wand";
+
+        if (painting)
+        {
+            yield return Labeled("Width", Number(c.BrushSize, 1, 2000, 1, v => c.BrushSize = v));
+            yield return Labeled("Hardness %", Number(c.Hardness * 100, 0, 100, 5, v => c.Hardness = v / 100));
+            yield return Labeled("Spacing %", Number(c.Spacing * 100, 1, 500, 5, v => c.Spacing = v / 100));
+            yield return Labeled("Tip", Choice(Enum.GetValues<BrushTip>(), c.BrushTip, v => c.BrushTip = v));
+            yield return Check("Smooth path", c.SmoothPath, v => c.SmoothPath = v);
+            yield return Check("Pen pressure", c.PressureChangesSize, v => c.PressureChangesSize = v);
+        }
+        if (selecting)
+        {
+            yield return Labeled("Mode", Choice(Enum.GetValues<CombineMode>(), c.CombineMode, v => c.CombineMode = v));
+            yield return Check("Smooth edges", c.SelectionAntialias, v => c.SelectionAntialias = v);
+        }
+        if (tool == "move-pixels")
+            yield return Labeled("Resampling", Choice(Enum.GetValues<Resampling>(), c.MoveResampling, v => c.MoveResampling = v));
+        if (tool == "select-rectangle")
+        {
+            yield return Labeled("Shape", Choice(Enum.GetValues<RectangleSizing>(), c.RectangleSizing, v =>
+            {
+                c.RectangleSizing = v;
+                rebuild();
+            }));
+            if (c.RectangleSizing != RectangleSizing.Free)
+            {
+                yield return Labeled("W", Number(c.RectangleWidth, 0.01, 65535, 1, v => c.RectangleWidth = v));
+                yield return Labeled("H", Number(c.RectangleHeight, 0.01, 65535, 1, v => c.RectangleHeight = v));
+            }
+        }
+        if (matching)
+        {
+            yield return Labeled("Tolerance %", Number(c.Tolerance, 0, 100, 5, v => c.Tolerance = (int)v));
+            yield return Labeled("Area", Choice(Enum.GetValues<FloodMode>(), c.FloodMode, v => c.FloodMode = v));
+            yield return Labeled("Alpha", Choice(Enum.GetValues<ToleranceAlpha>(), c.ToleranceAlpha, v => c.ToleranceAlpha = v));
+        }
+        if (matching || tool == "color-picker")
+            yield return Labeled("Sample", Choice(Enum.GetValues<SampleSource>(), c.SampleSource, v => c.SampleSource = v));
+        if (tool == "color-picker")
+        {
+            yield return Labeled("Size", Choice([1, 3, 5, 11, 31, 51], c.PickerSampleSize, v => c.PickerSampleSize = v));
+            yield return Labeled("After picking", Choice(Enum.GetValues<AfterPick>(), c.AfterPick, v => c.AfterPick = v));
+        }
+        if (painting || tool == "fill")
+            yield return Check("Antialias", c.Antialias, v => c.Antialias = v);
+        if (tool is "brush" or "pencil" or "fill")
+        {
+            object[] modes = ["Overwrite", .. Enum.GetValues<BlendMode>().Cast<object>()];
+            yield return Labeled("Blend", Choice(modes, c.Overwrite ? "Overwrite" : c.BlendMode, v =>
+            {
+                c.Overwrite = v is "Overwrite";
+                if (v is BlendMode mode) c.BlendMode = mode;
+            }));
+        }
+    }
+
+    private static Control Labeled(string label, Control field) => new StackPanel
+    {
+        Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 12, 0),
+        Children = { new TextBlock { Text = label, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }, field },
+    };
+
+    private static NumericUpDown Number(double value, double min, double max, double step, Action<double> set)
+    {
+        var box = new NumericUpDown
+        {
+            Value = (decimal)value, Minimum = (decimal)min, Maximum = (decimal)max, Increment = (decimal)step,
+            Width = 120, FontSize = 12, FormatString = "0.##", Tag = "number",
+        };
+        box.ValueChanged += (_, e) => { if (e.NewValue is { } v) set((double)v); };
+        return box;
+    }
+
+    private static ComboBox Choice<T>(IReadOnlyList<T> items, T selected, Action<T> set)
+    {
+        var box = new ComboBox { ItemsSource = items, SelectedItem = selected, FontSize = 12, Focusable = false };
+        box.SelectionChanged += (_, _) => { if (box.SelectedItem is T value) set(value); };
+        return box;
+    }
+
+    private static Control Check(string label, bool value, Action<bool> set)
+    {
+        var box = new CheckBox { Content = label, IsChecked = value, FontSize = 12, Focusable = false, Margin = new Thickness(0, 0, 12, 0) };
+        box.IsCheckedChanged += (_, _) => set(box.IsChecked == true);
+        return box;
+    }
+}
