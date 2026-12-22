@@ -10,14 +10,18 @@ internal static class EffectHelpers
 
     /// <summary>Renders with the default settings, changed where given.</summary>
     public static Surface Render(
-        string id, Surface source, RectI? area = null, params (string Id, double Value)[] settings)
+        string id, Surface source, RectI? area = null, params (string Id, double Value)[] settings) =>
+        Render(id, source, default(Bgra), area, settings);
+
+    public static Surface Render(
+        string id, Surface source, Bgra color, RectI? area = null, params (string Id, double Value)[] settings)
     {
         var effect = Effect(id);
         var at = area ?? new RectI(0, 0, source.Width, source.Height);
         var values = (SliderValues)effect.Defaults;
         foreach (var (name, value) in settings) values = values.With(name, value);
         var result = new Surface(at.Width, at.Height);
-        effect.Render(new EffectRender(source, at, result, default, CancellationToken.None), values);
+        effect.Render(new EffectRender(source, at, result, color, CancellationToken.None), values);
         return result;
     }
 

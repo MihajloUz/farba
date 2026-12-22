@@ -26,9 +26,10 @@ internal sealed class GaussianBlur : IEffect
 
     /// <summary>Blurs the render's area into a surface of that size.</summary>
     /// <param name="share">How much of the whole render this is.</param>
-    public static void Blur(EffectRender render, double sigma, Surface result, double share)
+    public static void Blur(
+        EffectRender render, double sigma, Surface result, double share, Surface? input = null)
     {
-        var (source, area) = (render.Source, render.Area);
+        var (source, area) = (input ?? render.Source, render.Area);
         if (sigma <= 0)
         {
             render.For(area.Height, share, () => 0, (y, _) =>

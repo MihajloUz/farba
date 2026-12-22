@@ -12,8 +12,10 @@ public static class EffectCatalog
         new AddNoise(),
         new Median(),
         new ReduceNoise(),
+        new Glow(),
         new Sharpen(),
         new Vignette(),
         new Pixelate(),
+        new DropShadow(),
     ];
 }
