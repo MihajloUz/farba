@@ -13,42 +13,48 @@ internal static class HueSaturation
         ],
         (values, _) =>
         {
-            double turn = values["hue"], saturation = values["saturation"] / 100, lightness = values["lightness"] / 100;
+            float turn = (float)values["hue"] / 30;
+            float saturation = (float)values["saturation"] / 100, lightness = (float)values["lightness"] / 100;
             // Going through HSL and back could change a value by rounding.
             if (turn == 0 && saturation == 1 && lightness == 0) return ColorMath.PerPixel(p => p);
-            return ColorMath.PerPixel(p => Adjust(p, turn, saturation, lightness));
+            // A loop over the row, because a call per pixel is too slow for a live preview.
+            return (source, result) =>
+            {
+                for (int i = 0; i < source.Length; i++) result[i] = Adjust(source[i], turn, saturation, lightness);
+            };
         });
 
-    private static Bgra Adjust(Bgra p, double turn, double saturation, double lightness)
+    /// <summary>Hue is counted in twelfths of the color circle.</summary>
+    private static Bgra Adjust(Bgra p, float turn, float saturation, float lightness)
     {
-        double r = p.R / 255.0, g = p.G / 255.0, b = p.B / 255.0;
-        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
-        double chroma = max - min, l = (max + min) / 2;
-        double s = chroma == 0 ? 0 : chroma / (1 - Math.Abs(2 * l - 1));
-        // Hue in sixths of the color circle.
-        double h = chroma == 0 ? 0
-            : max == r ? (g - b) / chroma
-            : max == g ? (b - r) / chroma + 2
-            : (r - g) / chroma + 4;
-
-        h = ((h + turn / 60) % 6 + 6) % 6;
-        s = Math.Min(1, s * saturation);
+        int max = Math.Max(p.R, Math.Max(p.G, p.B)), min = Math.Min(p.R, Math.Min(p.G, p.B));
+        int chroma = max - min, sum = max + min;
+        float l = sum / 510f;
+        float s = 0, h = 0;
+        if (chroma != 0)
+        {
+            s = Math.Min(1, chroma / (float)(255 - Math.Abs(sum - 255)) * saturation);
+            float step = 2f / chroma;
+            h = max == p.R ? (p.G - p.B) * step
+                : max == p.G ? (p.B - p.R) * step + 4
+                : (p.R - p.G) * step + 8;
+        }
+        h += turn;
         l = lightness > 0 ? l + (1 - l) * lightness : l * (1 + lightness);
 
-        double c = (1 - Math.Abs(2 * l - 1)) * s;
-        double x = c * (1 - Math.Abs(h % 2 - 1));
-        (r, g, b) = (int)h switch
-        {
-            0 => (c, x, 0.0),
-            1 => (x, c, 0.0),
-            2 => (0.0, c, x),
-            3 => (0.0, x, c),
-            4 => (x, 0.0, c),
-            _ => (c, 0.0, x),
-        };
-        double low = l - c / 2;
+        // The HSL to RGB formula of the CSS color specification.
+        float spread = s * Math.Min(l, 1 - l);
+        return new Bgra(Channel(h + 4, l, spread), Channel(h + 8, l, spread), Channel(h, l, spread), p.A);
+    }
+
+    private static byte Channel(float k, float l, float spread)
+    {
+        // From -2 to 26, so two steps bring it into 0 to 12 without a slow remainder.
+        if (k < 0) k += 12;
+        if (k >= 12) k -= 12;
+        if (k >= 12) k -= 12;
+        float value = l - spread * Math.Clamp(Math.Min(k - 3, 9 - k), -1, 1);
         // The small addition keeps exact halves from rounding down through float error.
-        byte Byte(double value) => ColorMath.ToByte((value + low) * 255 + 1e-9);
-        return new Bgra(Byte(b), Byte(g), Byte(r), p.A);
+        return (byte)(value * 255 + 0.5001f);
     }
 }
