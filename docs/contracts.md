@@ -171,8 +171,10 @@ Memory on a 4000x3000 layer, where one full-size picture is 48 MB:
 - the session holds two, the original and the result (96 MB), and 12 MB of
   selection coverage;
 - the document's unfinished edit holds one more (48 MB) from the first preview;
-- Gaussian blur uses 96 MB more while it renders. Sharpen, which is built on
-  it, does the same.
+- Gaussian blur uses 96 MB more while it renders. Sharpen and glow, which are
+  built on it, do the same;
+- drop shadow uses 144 MB more (a silhouette of the layer, then the blur);
+- outline uses up to 48 MB more. The other effects need no full-size buffer.
 
 Only one render runs at a time. After `Cancel`, the buffers are released once
 the worker has stopped.
