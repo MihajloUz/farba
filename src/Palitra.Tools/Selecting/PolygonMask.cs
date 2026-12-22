@@ -66,6 +66,7 @@ internal static class PolygonMask
 
             float covered = 0;
             byte value = 0;
+            bool marked = false;
             for (int x = left; x < right; x++)
             {
                 // Coverage only moves at the ends of spans; between them the byte is reused.
@@ -76,8 +77,10 @@ internal static class PolygonMask
                 }
                 if (value == 0) continue;
                 mask[x, y] = value;
-                empty = false; // only ever cleared, so workers cannot undo each other
+                marked = true;
             }
+            // Written once per row: a shared write per pixel would stall the other workers.
+            if (marked) empty = false;
             return changes;
         }, _ => { });
         return (mask, empty);
