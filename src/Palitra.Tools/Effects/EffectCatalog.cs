@@ -19,5 +19,6 @@ public static class EffectCatalog
         new DropShadow(),
         new EdgeDetect(),
         new Emboss(),
+        new Outline(),
     ];
 }
