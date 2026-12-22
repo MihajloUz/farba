@@ -248,4 +248,16 @@ public class GradientToolTests
             if (cover == 0) Assert.Equal(before[i], selected[i]);
         }
     }
+
+    [Fact]
+    public void A_mirrored_spiral_has_no_hard_edge_where_the_turn_starts_over()
+    {
+        _canvas.Context.GradientShape = GradientShape.Spiral;
+        _canvas.Context.GradientRepeat = GradientRepeat.Mirror;
+
+        Drag(50.5, 50.5, 90.5, 50.5);
+
+        // The rows just above and below the line to the end.
+        for (int x = 70; x < 101; x++) Assert.InRange(Gray(x, 49) - Gray(x, 51), -20, 20);
+    }
 }
