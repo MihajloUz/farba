@@ -95,6 +95,7 @@ public sealed partial class MainWindow : Window
     public ToolContext Context { get; }
     public string ToolId { get; private set; } = "";
     public int TabCount => _tabs.Count;
+    public IEnumerable<string> CommandIds => _commands.Keys;
     public IReadOnlyList<ImageTab> Tabs => _tabs;
     public IReadOnlyList<Control> TabCards => _tabStrip.Children;
     public Document ActiveDocument => ActiveTab.Document;
@@ -370,7 +371,9 @@ public sealed partial class MainWindow : Window
         CommandRan?.Invoke(id);
         // A tool must not touch its edit after the document changed under it, so the edit is
         // committed first. Undo drops it instead, and Deselect decides for itself.
-        if (id is not ("edit.undo" or "edit.deselect")) Canvas.FinishEdit();
+        // A stroke in progress is always committed first.
+        if (id is not ("edit.undo" or "edit.deselect") && (Canvas.Stroking || !LeavesEditOpen.Contains(id)))
+            Canvas.FinishEdit();
         return command.Run();
     }
 

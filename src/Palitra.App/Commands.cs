@@ -13,6 +13,22 @@ public sealed partial class MainWindow
 {
     private readonly Dictionary<string, Command> _commands = [];
 
+    /// <summary>
+    /// These change neither the document nor the selection, so a live edit stays adjustable:
+    /// X recolors a live fill. Anything not listed commits the edit first.
+    /// </summary>
+    private static readonly HashSet<string> LeavesEditOpen =
+    [
+        "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
+        "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
+        "view.themeSystem", "view.themeLight", "view.themeDark",
+        "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",
+        "scroll.centerTopLeft", "scroll.centerBottomRight",
+        "panel.tools", "panel.history", "panel.layers", "panel.colors",
+        "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
+        "tools.list", "help.about",
+    ];
+
     private static KeyGesture G(K key, M modifiers = M.None) => new(key, modifiers);
 
     private void Edit(string id, string title, Func<Task> run, params KeyGesture[] keys) =>
