@@ -28,6 +28,7 @@
 - Undo during an unfinished stroke: cancels the stroke, history intact (Tasks 2, 4).
 
 ## Shared contracts (Task 1, namespace Palitra.Core)
+Starting point only. `docs/contracts.md` and the code take precedence.
 ```csharp
 readonly record struct Bgra(byte B, byte G, byte R, byte A);
 readonly record struct RectI(int X, int Y, int Width, int Height); // Intersect, Union, IsEmpty
