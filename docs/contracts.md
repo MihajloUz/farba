@@ -14,6 +14,12 @@ changing one. `src/Palitra.Core/Tooling.cs` holds the tool types.
   `(area.X, area.Y)` goes to `target[0, 0]`. It throws `ArgumentException` if
   `target` is smaller than `area` or `area` leaves the document.
 
+- Render only what is visible or invalidated. Compositing all of a 4000x3000
+  image with 5 layers took about 350 ms in the first benchmark.
+- Overlay picks multiply or screen from the lower pixel, the usual definition.
+  Paint.NET's documentation can be read as using the upper one. Unconfirmed until
+  someone compares it with the program.
+
 ## Document members (paint-net-00 builds these)
 Every method here is one undo step, except `MarkSaved`, `Render` and the copies.
 ```csharp
@@ -54,6 +60,11 @@ void Paste(Surface pixels, int x, int y)         // into the active layer, selec
 - `CanUndo`, `CanRedo` and the `Changed` event drive the History panel.
 - `Undo` during an unfinished edit only cancels that edit. A second `BeginEdit`
   also cancels the first. `Commit` after a cancel does nothing.
+- After a commit or cancel, `Touch` and `Target` throw
+  `InvalidOperationException`, so a stale tool cannot change pixels unseen.
+  The app calls `ITool.Cancel` before `History.Undo` or any other command.
+- `CanUndo` is also true while an edit is unfinished, and `Changed` fires when an
+  edit begins or ends.
 - A commit that touched nothing adds no entry.
 
 ## Tools (paint-net-88 builds these)
