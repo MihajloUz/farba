@@ -188,4 +188,32 @@ public class GradientToolTests
                     Blending.Blend(under[x], color, BlendMode.Normal, selected ? (byte)(y * 2 + 55) : (byte)255),
                     _canvas.Surface[x, y]);
     }
+
+    [Theory]
+    [InlineData("both colors transparent")]
+    [InlineData("transparency keeping everything")]
+    [InlineData("the color already there")]
+    [InlineData("fading an empty layer")]
+    [InlineData("an edit changed back")]
+    public void A_gradient_that_changes_no_pixel_leaves_no_step(string what)
+    {
+        if (what != "fading an empty layer")
+            for (int y = 0; y < 101; y++) _canvas.Surface.Row(y).Fill(Red);
+        var context = _canvas.Context;
+        if (what == "both colors transparent") context.Primary = context.Secondary = default;
+        if (what == "the color already there") context.Primary = context.Secondary = Red;
+        if (what is "transparency keeping everything" or "fading an empty layer")
+            context.GradientChannel = GradientChannel.Transparency;
+        // Transparency keeps each color's alpha, so opaque first and clear second keeps all.
+        if (what == "transparency keeping everything") context.Secondary = default;
+        _canvas.Document.MarkSaved();
+
+        Drag(10, 10, 90, 10);
+        if (what == "an edit changed back") context.Primary = context.Secondary = Red;
+        _tool.Finish();
+
+        Assert.Equal(0, _canvas.Edits);
+        Assert.False(_canvas.Document.IsDirty);
+        Assert.False(_canvas.Document.History.CanUndo);
+    }
 }

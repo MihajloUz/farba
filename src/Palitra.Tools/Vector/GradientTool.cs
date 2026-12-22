@@ -120,9 +120,11 @@ public sealed class GradientTool(ToolContext context) : ITool
         return true;
     }
 
+    /// <summary>Adds a history step, unless no pixel ended up different.</summary>
     public void Finish()
     {
-        _live?.Edit?.Commit();
+        if (_live is { Edit: { } edit, Original: { } original } && Differs(edit.Target, original))
+            edit.Commit();
         End();
     }
 
@@ -138,6 +140,14 @@ public sealed class GradientTool(ToolContext context) : ITool
         }
         _live = null;
         _drag = null;
+    }
+
+    private static bool Differs(Surface now, Surface before)
+    {
+        for (int y = 0; y < now.Height; y++)
+            if (!now.Row(y).SequenceEqual(before.Row(y)))
+                return true;
+        return false;
     }
 
     private static (double X, double Y) Snapped((double X, double Y) from, (double X, double Y) to, bool snap)
