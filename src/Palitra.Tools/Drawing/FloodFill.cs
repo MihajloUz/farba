@@ -13,12 +13,14 @@ internal static class FloodFill
     /// bounds are meaningful; there, a pixel is filled when its byte equals the returned value.
     /// </summary>
     public static (RectI Bounds, byte Filled) Find(
-        Surface source, Selection selection, int seedX, int seedY,
+        Surface source, Selection? selection, int seedX, int seedY,
         int tolerance, ToleranceAlpha alpha, FloodMode mode, byte[] mask)
     {
         int width = source.Width, height = source.Height;
-        var area = selection.IsEmpty ? new RectI(0, 0, width, height) : selection.Bounds;
-        if (area.Intersect(new RectI(seedX, seedY, 1, 1)).IsEmpty || selection.Coverage(seedX, seedY) == 0)
+        // No selection given, or an empty one: the whole surface is open.
+        if (selection is { IsEmpty: true }) selection = null;
+        var area = selection?.Bounds ?? new RectI(0, 0, width, height);
+        if (area.Intersect(new RectI(seedX, seedY, 1, 1)).IsEmpty || (selection is not null && selection.Coverage(seedX, seedY) == 0))
             return default;
 
         MarkMatches(source, selection, area, source[seedX, seedY], tolerance, alpha, mask);
@@ -28,7 +30,7 @@ internal static class FloodFill
 
     /// <summary>Compares every pixel with the seed, rows in parallel.</summary>
     private static void MarkMatches(
-        Surface source, Selection selection, RectI area, Bgra seed,
+        Surface source, Selection? selection, RectI area, Bgra seed,
         int tolerance, ToleranceAlpha alpha, byte[] mask)
     {
         // Tolerance is a percentage of the full channel range. Premultiplied comparison makes
@@ -46,7 +48,6 @@ internal static class FloodFill
                 && Math.Abs(p.R * weight - seed.R * seedWeight) <= limit;
         }
 
-        bool selected = !selection.IsEmpty;
         Parallel.For(area.Y, area.Y + area.Height, y =>
         {
             var pixels = source.Row(y).Slice(area.X, area.Width);
@@ -64,7 +65,7 @@ internal static class FloodFill
                 row.Slice(x, run).Fill(Matches(pixels[x]) ? Match : (byte)0);
                 x += run;
             }
-            if (!selected) return;
+            if (selection is null) return;
             for (int x = 0; x < row.Length; x++)
                 if (selection.Coverage(area.X + x, y) == 0)
                     row[x] = 0;
