@@ -1,0 +1,186 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Palitra.Core;
+using Xunit;
+
+namespace Palitra.App.Tests;
+
+public class CloseTests
+{
+    private static Rig DirtyRig(CloseChoice choice)
+    {
+        var rig = new Rig();
+        rig.Ops.MakeDirty(rig.Window.ActiveDocument);
+        rig.Dialogs.Choice = choice;
+        return rig;
+    }
+
+    [Fact]
+    public Task Cancel_keeps_the_window_open() => Ui.Run(() =>
+    {
+        var rig = DirtyRig(CloseChoice.Cancel);
+        rig.Window.Close();
+        Assert.True(rig.Window.IsVisible);
+        Assert.Equal(1, rig.Dialogs.Prompts);
+    });
+
+    [Fact]
+    public Task Discard_closes_without_saving() => Ui.Run(() =>
+    {
+        var rig = DirtyRig(CloseChoice.Discard);
+        rig.Window.Close();
+        Assert.False(rig.Window.IsVisible);
+        Assert.DoesNotContain(rig.Ops.Calls, c => c.StartsWith("Save"));
+    });
+
+    [Fact]
+    public Task Save_writes_the_file_then_closes() => Ui.Run(() =>
+    {
+        var rig = DirtyRig(CloseChoice.Save);
+        rig.Dialogs.SavePath = "/tmp/picture.png";
+        rig.Window.Close();
+        Assert.False(rig.Window.IsVisible);
+        Assert.Contains("Save /tmp/picture.png", rig.Ops.Calls);
+    });
+
+    [Fact]
+    public Task Failed_save_keeps_the_window_open_and_reports_it() => Ui.Run(() =>
+    {
+        var rig = DirtyRig(CloseChoice.Save);
+        rig.Dialogs.SavePath = "/tmp/picture.png";
+        rig.Ops.SaveError = new IOException("The disk is full.");
+        rig.Window.Close();
+        Assert.True(rig.Window.IsVisible);
+        Assert.Contains("The disk is full.", Assert.Single(rig.Dialogs.Errors));
+    });
+
+    [Fact]
+    public Task Cancelling_the_file_picker_keeps_the_window_open() => Ui.Run(() =>
+    {
+        var rig = DirtyRig(CloseChoice.Save);
+        rig.Dialogs.SavePath = null;
+        rig.Window.Close();
+        Assert.True(rig.Window.IsVisible);
+    });
+
+    [Fact]
+    public Task Closing_a_dirty_tab_asks_first() => Ui.Run(() =>
+    {
+        var rig = DirtyRig(CloseChoice.Cancel);
+        var document = rig.Window.ActiveDocument;
+        rig.Press(Key.W, KeyModifiers.Control);
+        Assert.Same(document, rig.Window.ActiveDocument);
+        Assert.Equal(1, rig.Dialogs.Prompts);
+    });
+}
+
+public class FileTests
+{
+    [Fact]
+    public Task Unreadable_file_shows_an_error_and_opens_no_tab() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Ops.LoadError = new InvalidDataException("The file is damaged.");
+        rig.Dialogs.OpenPath = "/tmp/broken.png";
+
+        rig.Press(Key.O, KeyModifiers.Control);
+
+        Assert.Equal(1, rig.Window.TabCount);
+        Assert.Contains("broken.png", Assert.Single(rig.Dialogs.Errors));
+    });
+
+    [Fact]
+    public Task Opened_file_gets_its_own_tab() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Dialogs.OpenPath = "/tmp/photo.png";
+        rig.Press(Key.O, KeyModifiers.Control);
+        Assert.Equal(2, rig.Window.TabCount);
+        Assert.Equal(4, rig.Window.ActiveDocument.Width);
+    });
+
+    [Fact]
+    public Task Paste_into_new_image_copies_the_clipboard_pixels() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        var pixels = new Surface(3, 2);
+        pixels[2, 1] = new Bgra(1, 2, 3, 4);
+        rig.Clipboard.Content = pixels;
+
+        rig.Press(Key.V, KeyModifiers.Control | KeyModifiers.Alt);
+
+        var document = rig.Window.ActiveDocument;
+        Assert.Equal((3, 2), (document.Width, document.Height));
+        Assert.Equal(new Bgra(1, 2, 3, 4), document.Layers[0].Surface[2, 1]);
+    });
+
+    [Fact]
+    public Task Copy_puts_the_active_layer_on_the_clipboard() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Window.ActiveDocument.Layers[0].Surface[1, 1] = new Bgra(9, 8, 7, 255);
+        rig.Press(Key.C, KeyModifiers.Control);
+        Assert.Equal(new Bgra(9, 8, 7, 255), rig.Clipboard.Content![1, 1]);
+    });
+}
+
+public class CanvasTests
+{
+    private sealed class RecordingTool : ITool
+    {
+        public List<string> Events { get; } = [];
+        public string Id => "brush";
+        public void PointerDown(ToolInput input) => Events.Add($"down {input.Secondary}");
+        public void PointerMove(ToolInput input) => Events.Add("move");
+        public void PointerUp(ToolInput input) => Events.Add("up");
+        public void Cancel() => Events.Add("cancel");
+    }
+
+    private static Point Middle(Rig rig) =>
+        rig.Window.Canvas.TranslatePoint(
+            new Point(rig.Window.Canvas.Bounds.Width / 2, rig.Window.Canvas.Bounds.Height / 2), rig.Window)!.Value;
+
+    [Fact]
+    public Task Undo_during_a_stroke_cancels_the_stroke_only() => Ui.Run(() =>
+    {
+        var tool = new RecordingTool();
+        var rig = new Rig();
+        rig.Ops.Tool = tool;
+        rig.Window.SelectTool("brush");
+
+        rig.Window.MouseDown(Middle(rig), MouseButton.Left);
+        rig.Press(Key.Z, KeyModifiers.Control);
+        rig.Window.MouseUp(Middle(rig), MouseButton.Left);
+
+        Assert.Equal(["down False", "cancel"], tool.Events);
+        Assert.DoesNotContain("Undo", rig.Ops.Calls);
+    });
+
+    [Fact]
+    public Task Right_button_is_passed_to_the_tool_as_secondary() => Ui.Run(() =>
+    {
+        var tool = new RecordingTool();
+        var rig = new Rig();
+        rig.Ops.Tool = tool;
+        rig.Window.SelectTool("brush");
+
+        rig.Window.MouseDown(Middle(rig), MouseButton.Right);
+        rig.Window.MouseUp(Middle(rig), MouseButton.Right);
+
+        Assert.Equal(["down True", "up"], tool.Events);
+    });
+
+    [Fact]
+    public Task Only_the_invalidated_area_is_composited_again() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Window.Canvas.Refresh();
+        rig.Ops.Calls.Clear();
+
+        rig.Window.Canvas.Invalidate(new RectI(10, 10, 5, 7));
+        rig.Window.Canvas.Refresh();
+
+        Assert.Equal(["Render 5x7"], rig.Ops.Calls);
+    });
+}
