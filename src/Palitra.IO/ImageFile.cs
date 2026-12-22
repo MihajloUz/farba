@@ -76,7 +76,7 @@ public static class ImageFile
         var extension = Path.GetExtension(path).ToLowerInvariant();
         Action<Stream> write = extension switch
         {
-            ".palitra" => stream => NativeFormat.Write(document, stream),
+            ".palitra" => NativeFormat.PrepareWrite(document),
             ".png" => stream => stream.Write(Raster.EncodePng(Flatten(document))),
             ".jpg" or ".jpeg" => stream => stream.Write(Raster.EncodeJpeg(OnWhite(document), options.Quality)),
             ".bmp" => stream => Raster.WriteBmp(OnWhite(document), stream),
