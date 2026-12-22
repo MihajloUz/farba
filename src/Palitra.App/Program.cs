@@ -1,7 +1,6 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Themes.Fluent;
+using Avalonia.Styling;
 
 namespace Palitra.App;
 
@@ -12,12 +11,24 @@ public static class AppInfo
 
 public sealed class App : Application
 {
-    public override void Initialize() => Styles.Add(new FluentTheme());
+    public override void Initialize() => Theme.Apply(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new Window { Title = AppInfo.Name, Width = 1200, Height = 800 };
+        {
+            var args = desktop.Args ?? [];
+            if (args.Contains("--light")) RequestedThemeVariant = ThemeVariant.Light;
+            if (args.Contains("--dark")) RequestedThemeVariant = ThemeVariant.Dark;
+
+            MainWindow window = null!;
+            window = new MainWindow(
+                new StubImageOps(),
+                new Dialogs(() => window),
+                new SystemClipboard(() => window.Clipboard));
+            desktop.MainWindow = window;
+            foreach (var path in args.Where(a => !a.StartsWith("--"))) window.OpenWhenShown(path);
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }

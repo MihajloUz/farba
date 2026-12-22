@@ -64,8 +64,16 @@ internal sealed class FakeOps : IImageOps
     public void Apply(Document d, ImageOp op) => Calls.Add(op.ToString());
     public void Resize(Document d, int width, int height) => Calls.Add($"Resize {width}x{height}");
     public void CanvasSize(Document d, int width, int height) => Calls.Add($"CanvasSize {width}x{height}");
+    public Surface Copy(Document d, bool merged)
+    {
+        Calls.Add($"Copy merged={merged}");
+        return d.Layers[d.ActiveLayerIndex].Surface.Clone();
+    }
     public void Paste(Document d, Surface pixels, bool newLayer) => Calls.Add($"Paste newLayer={newLayer}");
-    public void SetLayer(Document d, int index, LayerSettings settings) => Calls.Add($"SetLayer {settings.Name}");
+    public void Erase(Document d, Bgra replacement) => Calls.Add($"Erase {replacement.R},{replacement.A}");
+    public void Fill(Document d, Bgra color) => Calls.Add($"Fill {color.R}");
+    public void SetLayer(Document d, int index, LayerProperties properties) => Calls.Add($"SetLayer {properties.Name}");
+    public void MoveLayer(Document d, int from, int to) => Calls.Add($"MoveLayer {from} {to}");
     public ITool? CreateTool(string id, ToolContext context) => Tool;
 }
 
@@ -82,7 +90,7 @@ internal sealed class FakeDialogs : IDialogs
     public Task<string?> PickSave(string suggestedName) => Task.FromResult(SavePath);
     public Task<(int Width, int Height)?> AskSize(string title, int width, int height) =>
         Task.FromResult<(int, int)?>(null);
-    public Task<LayerSettings?> AskLayer(LayerSettings current) => Task.FromResult<LayerSettings?>(null);
+    public Task<LayerProperties?> AskLayer(LayerProperties current) => Task.FromResult<LayerProperties?>(null);
     public Task ShowError(string message) { Errors.Add(message); return Task.CompletedTask; }
 }
 

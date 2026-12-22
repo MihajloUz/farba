@@ -39,6 +39,14 @@ public class ShortcutTests
         { Key.OemOpenBrackets, C, "brush.smaller5" }, { Key.OemCloseBrackets, C, "brush.larger5" },
         { Key.Tab, C, "tab.next" }, { Key.PageDown, C, "tab.next" },
         { Key.Tab, C | S, "tab.previous" }, { Key.PageUp, C, "tab.previous" },
+        { Key.PageUp, C | S, "tab.moveLeft" }, { Key.PageDown, C | S, "tab.moveRight" },
+        { Key.D1, C, "tab.goto1" }, { Key.D2, A, "tab.goto2" },
+        { Key.PageUp, M.None, "scroll.up" }, { Key.PageDown, M.None, "scroll.down" },
+        { Key.PageUp, S, "scroll.left" }, { Key.PageDown, S, "scroll.right" },
+        { Key.Home, M.None, "scroll.left" }, { Key.End, M.None, "scroll.right" },
+        { Key.Home, S, "scroll.topLeft" }, { Key.End, S, "scroll.bottomRight" },
+        { Key.Home, C, "scroll.centerTopLeft" }, { Key.End, C, "scroll.centerBottomRight" },
+        { Key.Back, S, "edit.fillSecondary" }, { Key.T, A, "tools.list" }, { Key.Escape, M.None, "tool.finish" },
     };
 
     [Theory]
@@ -52,11 +60,12 @@ public class ShortcutTests
 
     public static TheoryData<Key, M, string[]> ToolKeys => new()
     {
-        { Key.S, M.None, ["select.rectangle", "select.lasso", "select.ellipse", "select.wand", "select.rectangle"] },
-        { Key.S, S, ["select.wand", "select.ellipse", "select.lasso", "select.rectangle"] },
-        { Key.M, M.None, ["move.pixels", "move.selection", "move.pixels"] },
+        { Key.S, M.None, ["select-rectangle", "select-lasso", "select-ellipse", "magic-wand", "select-rectangle"] },
+        { Key.S, S, ["magic-wand", "select-ellipse", "select-lasso", "select-rectangle"] },
+        { Key.M, M.None, ["move-pixels", "move-selection", "move-pixels"] },
         { Key.B, M.None, ["brush"] }, { Key.E, M.None, ["eraser"] }, { Key.P, M.None, ["pencil"] },
-        { Key.K, M.None, ["picker"] }, { Key.F, M.None, ["fill"] },
+        { Key.K, M.None, ["color-picker"] }, { Key.F, M.None, ["fill"] },
+        { Key.M, S, ["move-selection", "move-pixels"] },
         { Key.Z, M.None, ["zoom"] }, { Key.H, M.None, ["pan"] },
     };
 

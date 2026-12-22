@@ -122,6 +122,17 @@ public class FileTests
         rig.Window.ActiveDocument.Layers[0].Surface[1, 1] = new Bgra(9, 8, 7, 255);
         rig.Press(Key.C, KeyModifiers.Control);
         Assert.Equal(new Bgra(9, 8, 7, 255), rig.Clipboard.Content![1, 1]);
+        Assert.Contains("Copy merged=False", rig.Ops.Calls);
+    });
+
+    [Fact]
+    public Task Cut_leaves_transparent_white_and_erase_leaves_transparent_black() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Press(Key.X, KeyModifiers.Control);
+        rig.Press(Key.Delete);
+        Assert.Contains("Erase 255,0", rig.Ops.Calls);
+        Assert.Contains("Erase 0,0", rig.Ops.Calls);
     });
 }
 
@@ -134,7 +145,11 @@ public class CanvasTests
         public void PointerDown(ToolInput input) => Events.Add($"down {input.Secondary}");
         public void PointerMove(ToolInput input) => Events.Add("move");
         public void PointerUp(ToolInput input) => Events.Add("up");
-        public void Cancel() => Events.Add("cancel");
+        public void Cancel() { Events.Add("cancel"); Live = false; }
+        public bool Live { get; set; }
+        public bool HasLiveEdit => Live;
+        public void Finish() { if (Live) Events.Add("finish"); Live = false; }
+        public bool Nudge(int dx, int dy) { Events.Add($"nudge {dx} {dy}"); return true; }
     }
 
     private static Point Middle(Rig rig) =>
@@ -182,5 +197,67 @@ public class CanvasTests
         rig.Window.Canvas.Refresh();
 
         Assert.Equal(["Render 5x7"], rig.Ops.Calls);
+    });
+
+    private static (Rig, RecordingTool) WithTool()
+    {
+        var tool = new RecordingTool();
+        var rig = new Rig();
+        rig.Ops.Tool = tool;
+        rig.Window.SelectTool("brush");
+        return (rig, tool);
+    }
+
+    [Fact]
+    public Task Undo_of_a_live_edit_cancels_it() => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        tool.Live = true;
+        rig.Press(Key.Z, KeyModifiers.Control);
+        Assert.Equal(["cancel"], tool.Events);
+        Assert.DoesNotContain("Undo", rig.Ops.Calls);
+    });
+
+    [Theory]
+    [InlineData(Key.Enter, KeyModifiers.None)]
+    [InlineData(Key.Escape, KeyModifiers.None)]
+    [InlineData(Key.D, KeyModifiers.Control)]
+    [InlineData(Key.S, KeyModifiers.Control)]
+    public Task Finishing_keys_and_saving_finish_the_live_edit(Key key, KeyModifiers modifiers) => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        tool.Live = true;
+        rig.Press(key, modifiers);
+        Assert.Equal(["finish"], tool.Events);
+    });
+
+    [Fact]
+    public Task Changing_tool_finishes_the_live_edit() => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        tool.Live = true;
+        rig.Press(Key.E);
+        Assert.Equal(["finish"], tool.Events);
+    });
+
+    [Fact]
+    public Task Arrow_keys_nudge_the_tool() => Ui.Run(() =>
+    {
+        var (rig, tool) = WithTool();
+        rig.Press(Key.Left);
+        rig.Press(Key.Down, KeyModifiers.Control);
+        Assert.Equal(["nudge -1 0", "nudge 0 10"], tool.Events);
+    });
+}
+
+public class ColorTests
+{
+    [Fact]
+    public Task X_swaps_the_two_colors() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        rig.Press(Key.X);
+        Assert.Equal(255, rig.Window.Context.Primary.R);
+        Assert.Equal(0, rig.Window.Context.Secondary.R);
     });
 }
