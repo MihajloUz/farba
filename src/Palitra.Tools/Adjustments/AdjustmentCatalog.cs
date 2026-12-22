@@ -20,7 +20,7 @@ public static class AdjustmentCatalog
                 double add = values["brightness"] * 2.55;
                 return ColorMath.Lookup(ColorMath.Table(v => factor * (v - 128) + 128 + add));
             }),
-
+        InvertAlpha.Create(),
         new SliderAdjustment("invert-colors", "Invert colors", [],
             (_, _) => ColorMath.Lookup(ColorMath.Table(v => 255 - v))),
     ];
