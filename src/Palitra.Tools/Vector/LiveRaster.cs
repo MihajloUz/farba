@@ -52,13 +52,12 @@ internal sealed class LiveRaster : IDisposable
     private Surface? _original;
     private readonly List<Mask> _masks = [];
     private HashSet<int> _painted = [];
-    private readonly int _columns;
+    private int _columns;
 
     /// <summary>The edit itself begins with the first drawing.</summary>
     public LiveRaster(Document document, string name)
     {
         (_document, _name) = (document, name);
-        _columns = (document.Width + Size - 1) / Size;
     }
 
     public bool IsDrawing => _edit is not null;
@@ -77,6 +76,14 @@ internal sealed class LiveRaster : IDisposable
     {
         var edit = _document.BeginEdit(_name);
         var target = edit.Target;
+        _columns = (target.Width + Size - 1) / Size;
+        // Buffers made ahead of time are no use if the image has been resized since.
+        if (_original is not null && (_original.Width != target.Width || _original.Height != target.Height))
+        {
+            _original = null;
+            foreach (var mask in _masks) mask.Dispose();
+            _masks.Clear();
+        }
         if (_original is null) _original = target.Clone();
         else
             for (int y = 0; y < target.Height; y++) target.Row(y).CopyTo(_original.Row(y));
