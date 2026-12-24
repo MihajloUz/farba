@@ -26,6 +26,7 @@ public class TextInputTests
         {
             Window = new MainWindow(new Engine(), new FakeDialogs(), Clipboard) { Width = 1200, Height = 800 };
             Window.Show();
+            Dispatcher.UIThread.RunJobs();
             Window.AddHandler(InputElement.KeyDownEvent, (_, e) => { if (e.Handled) Swallowed.Add(e.Key); },
                 RoutingStrategies.Bubble, handledEventsToo: true);
             Window.Canvas.ZoomTo(1);
@@ -226,7 +227,7 @@ public class TextInputTests
     {
         var typist = new Typist();
         typist.Type("a");
-        var box = typist.Window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.IsVisible)
+        var box = typist.Window.OptionControls.SelectMany(c => c.GetSelfAndVisualDescendants().OfType<NumericUpDown>()).Single()
             .GetVisualDescendants().OfType<TextBox>().Single();
         box.Focus();
 
@@ -243,9 +244,8 @@ public class TextInputTests
     public Task The_options_are_those_of_text() => Ui.Run(() =>
     {
         var window = new Typist().Window;
-        var row = ((Panel)window.FinishButton.Parent!).Children.OfType<WrapPanel>().Single();
 
-        var names = row.Children.Select(c => c is CheckBox box
+        var names = window.OptionControls.Select(c => ((Border)c).Child!).Select(c => c is CheckBox box
             ? (string)box.Content!
             : ((TextBlock)((StackPanel)c).Children[0]).Text!);
 

@@ -46,6 +46,7 @@ internal sealed class Rig
         Window = new MainWindow(Backend, Dialogs, Clipboard) { Width = 1200, Height = 800 };
         Window.CommandRan += Ran.Add;
         Window.Show();
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>Closes the window and lets the posted close prompt run.</summary>

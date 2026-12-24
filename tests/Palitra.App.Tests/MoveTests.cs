@@ -18,6 +18,8 @@ public class MoveTests
     {
         var window = new MainWindow(new Engine(), new FakeDialogs(), new FakeClipboard()) { Width = 1200, Height = 800 };
         window.Show();
+        // The room for the options bar is reserved after the first frame and moves the canvas.
+        Dispatcher.UIThread.RunJobs();
         var surface = window.ActiveDocument.Layers[0].Surface;
         for (var y = 100; y < 200; y++) surface.Row(y).Slice(100, 100).Fill(Red);
         window.Canvas.Invalidate(new RectI(0, 0, 800, 600));
@@ -139,6 +141,7 @@ public class MoveTests
         var clipboard = new FakeClipboard { Content = new Surface(10, 10) };
         var window = new MainWindow(new Engine(), new FakeDialogs(), clipboard);
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         Press(window, Key.V, KeyModifiers.Control);
         Assert.Equal("move-pixels", window.ToolId);
         Assert.NotNull(window.Canvas.Tool!.Overlay);
@@ -154,6 +157,7 @@ public class OptionsBarTests
     {
         var window = new MainWindow(new Engine(), new FakeDialogs(), new FakeClipboard()) { Width = width, Height = 900 };
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         var tops = new List<string>();
         foreach (var tool in ToolCatalog.All)
         {

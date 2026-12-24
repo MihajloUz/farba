@@ -20,6 +20,7 @@ public class LostWorkTests
         var clipboard = new FakeClipboard();
         var window = new MainWindow(new Engine(), dialogs, clipboard) { Width = 1200, Height = 800 };
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         window.Context.BrushSize = 20;
         return (window, dialogs, clipboard);
     }

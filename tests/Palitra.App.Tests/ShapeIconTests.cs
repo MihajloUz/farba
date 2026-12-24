@@ -35,7 +35,7 @@ public class ShapeIconTests
         window.Show();
         window.SelectTool("shapes");
         Dispatcher.UIThread.RunJobs();
-        var list = window.GetVisualDescendants().OfType<ComboBox>()
+        var list = window.OptionControls.SelectMany(c => c.GetSelfAndVisualDescendants().OfType<ComboBox>())
             .Single(b => b.ItemCount == Enum.GetValues<ShapeKind>().Length);
 
         var item = list.ItemTemplate!.Build(ShapeKind.Heart)!;

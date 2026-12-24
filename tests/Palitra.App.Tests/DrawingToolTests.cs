@@ -137,10 +137,9 @@ public class DrawingToolTests
     private static List<string> Settings(MainWindow window)
     {
         Dispatcher.UIThread.RunJobs();
-        var row = ((Panel)window.FinishButton.Parent!).Children.OfType<WrapPanel>().Single();
         return
         [
-            .. row.Children.Select(c => c switch
+            .. window.OptionControls.Select(c => ((Border)c).Child switch
             {
                 CheckBox box => (string)box.Content!,
                 StackPanel field => ((TextBlock)field.Children[0]).Text!,
