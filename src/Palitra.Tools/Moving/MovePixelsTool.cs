@@ -12,6 +12,7 @@ public sealed class MovePixelsTool(ToolContext context) : MoveTool(context)
     private Surface? _original;
     private RectI _painted;
     private bool _solid;
+    private bool _wholeLayer;
 
     public override string Id => "move-pixels";
 
@@ -24,14 +25,21 @@ public sealed class MovePixelsTool(ToolContext context) : MoveTool(context)
 
     private protected override void Capture(Session session)
     {
+        _wholeLayer = session.Document.Selection.IsEmpty;
         _selection = new SelectionSnapshot(session.Document.Selection, session.Box);
         _solid = _selection.IsSolid;
         _original = session.Edit!.Target.Clone();
         _painted = default;
     }
 
-    private protected override void Settle(Session session) =>
-        _selection!.Apply(session.Document, session.Transform, Context.MoveResampling);
+    private protected override void Settle(Session session)
+    {
+        // Back at the start with no selection to begin with: leave none.
+        if (_wholeLayer && session.Unchanged)
+            session.Document.Select(new SelectionMask(session.Document.Width, session.Document.Height), CombineMode.Replace);
+        else
+            _selection!.Apply(session.Document, session.Transform, Context.MoveResampling);
+    }
 
     private protected override void Preview(Session session)
     {

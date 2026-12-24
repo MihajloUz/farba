@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Palitra.Core;
 using K = Avalonia.Input.Key;
 using M = Avalonia.Input.KeyModifiers;
@@ -45,11 +47,11 @@ public sealed partial class MainWindow
         "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
         "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
         "view.themeSystem", "view.themeLight", "view.themeDark",
-        "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",
+        "scroll.home", "scroll.end", "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",
         "scroll.centerTopLeft", "scroll.centerBottomRight",
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
-        "tools.list", "help.about",
+        "tools.list", "tab.menu", "help.shortcuts", "help.about",
         "shape.next", "shape.previous", "line.startCap", "line.dash", "line.endCap",
     ];
 
@@ -181,15 +183,57 @@ public sealed partial class MainWindow
         double Page(double length) => length * .9;
         Look("scroll.up", "Scroll up", () => Canvas.Scroll(0, Page(Canvas.Bounds.Height)), G(K.PageUp));
         Look("scroll.down", "Scroll down", () => Canvas.Scroll(0, -Page(Canvas.Bounds.Height)), G(K.PageDown));
-        Look("scroll.left", "Scroll left", () => Canvas.Scroll(Page(Canvas.Bounds.Width), 0), G(K.PageUp, S), G(K.Home));
-        Look("scroll.right", "Scroll right", () => Canvas.Scroll(-Page(Canvas.Bounds.Width), 0), G(K.PageDown, S), G(K.End));
+        Look("scroll.left", "Scroll left", () => Canvas.Scroll(Page(Canvas.Bounds.Width), 0), G(K.PageUp, S));
+        // Home and End scroll sideways; pressed twice in a row they go to the corner.
+        Look("scroll.home", "Scroll left, twice for the top left", () => HomeOrEnd(K.Home, "scroll.left", "scroll.topLeft"), G(K.Home));
+        Look("scroll.right", "Scroll right", () => Canvas.Scroll(-Page(Canvas.Bounds.Width), 0), G(K.PageDown, S));
+        Look("scroll.end", "Scroll right, twice for the bottom right", () => HomeOrEnd(K.End, "scroll.right", "scroll.bottomRight"), G(K.End));
         Look("scroll.topLeft", "Show top left", () => Canvas.ShowImagePoint(default, default), G(K.Home, S));
         Look("scroll.bottomRight", "Show bottom right", () => Canvas.ShowImagePoint(Far,
             new Point(Canvas.Bounds.Width, Canvas.Bounds.Height)), G(K.End, S));
         Look("scroll.centerTopLeft", "Center top left corner", () => Canvas.ShowImagePoint(default, Middle), G(K.Home, C));
         Look("scroll.centerBottomRight", "Center bottom right corner", () => Canvas.ShowImagePoint(Far, Middle), G(K.End, C));
 
+        Edit("tab.menu", "Image tab menu", () =>
+        {
+            // Posted: running a command rebuilds the tab strip, which would close the menu.
+            Dispatcher.UIThread.Post(() =>
+            {
+                var card = _tabStrip.Children[_tabs.IndexOf(ActiveTab)];
+                card.ContextMenu!.Open(card);
+            });
+            return Task.CompletedTask;
+        }, G(K.OemMinus, A), G(K.Subtract, A));
+        Edit("help.shortcuts", "_Keyboard shortcuts", () => _dialogs.ShowShortcuts(Shortcuts()));
         Edit("help.about", "_About", () => _dialogs.ShowError($"{AppInfo.Name}: an open-source image editor."));
+    }
+
+    private (Key Key, long At) _lastHomeOrEnd;
+
+    private void HomeOrEnd(Key key, string once, string twice)
+    {
+        var now = Environment.TickCount64;
+        var again = _lastHomeOrEnd.Key == key && now - _lastHomeOrEnd.At < 500;
+        _lastHomeOrEnd = (key, again ? 0 : now);
+        _commands[again ? twice : once].Run();
+    }
+
+    private IReadOnlyList<(string What, string Keys)> Shortcuts()
+    {
+        static string Name(KeyGesture g) => g.ToString()
+            .Replace("OemPlus", "Plus").Replace("OemMinus", "Minus").Replace("OemOpenBrackets", "[")
+            .Replace("OemCloseBrackets", "]").Replace("OemPipe", "\\").Replace("OemQuestion", "/")
+            .Replace("Oem4", "[").Replace("OemPeriod", ".").Replace("OemComma", ",").Replace("Oem6", "]").Replace("Oem5", "\\");
+        var tools = ToolCatalog.All.Select(t => (t.Name, t.Key.ToString()));
+        var commands = _commands.Values.Where(c => c.Keys.Length > 0)
+            .Select(c => (c.Title.Replace("_", "").TrimEnd('…'), string.Join(", ", c.Keys.Select(Name).Distinct())));
+        // These are read straight from the keyboard and mouse, not through commands.
+        (string, string)[] held =
+        [
+            ("Move by one pixel", "Arrows"), ("Move by ten pixels", "Ctrl+Arrows"),
+            ("Pan with any tool", "Space+drag, middle drag"), ("Zoom at the mouse", "Ctrl+wheel"),
+        ];
+        return [.. tools, .. commands, .. held];
     }
 
     private Point Far => new(ActiveDocument.Width, ActiveDocument.Height);

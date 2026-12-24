@@ -26,7 +26,8 @@ public abstract class MoveTool : ITool
     }
 
     private sealed record Drag(
-        BoxGesture Gesture, double X, double Y, BoxTransform From, (double X, double Y)? Pivot, int SideX, int SideY);
+        BoxGesture Gesture, double X, double Y, BoxTransform From, (double X, double Y)? Pivot, int SideX, int SideY,
+        bool Ctrl, bool WasCopy);
 
     private Session? _session;
     private Drag? _drag;
@@ -74,8 +75,7 @@ public abstract class MoveTool : ITool
         var t = s.Transform;
         var (gesture, sideX, sideY) = BoxHandles.HitTest(
             s.Box, t, s.Pivot ?? (t.CenterX, t.CenterY), input, Context.ImagePixelsPerScreenPixel);
-        if (gesture == BoxGesture.Move && input.Ctrl) s.Copy = true;
-        _drag = new Drag(gesture, input.X, input.Y, t, s.Pivot, sideX, sideY);
+        _drag = new Drag(gesture, input.X, input.Y, t, s.Pivot, sideX, sideY, input.Ctrl, s.Copy);
     }
 
     public void PointerMove(ToolInput input)
@@ -91,6 +91,8 @@ public abstract class MoveTool : ITool
             case BoxGesture.Move:
                 // Whole pixels, so that a plain move copies pixels exactly.
                 (dx, dy) = (Math.Round(dx), Math.Round(dy));
+                // A Ctrl-click, or a Ctrl drag brought back, leaves the mode as it was.
+                s.Copy = drag.WasCopy || (drag.Ctrl && (dx, dy) != (0, 0));
                 Change(s, drag.From with { CenterX = drag.From.CenterX + dx, CenterY = drag.From.CenterY + dy });
                 if (drag.Pivot is { } p) s.Pivot = (p.X + dx, p.Y + dy);
                 break;

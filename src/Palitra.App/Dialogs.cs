@@ -17,6 +17,9 @@ public enum GrowChoice { Enlarge, Keep, Cancel }
 
 public interface IDialogs
 {
+    /// <summary>Opens the folder in the file manager.</summary>
+    Task OpenFolder(string path);
+    Task ShowShortcuts(IReadOnlyList<(string What, string Keys)> rows);
     /// <param name="width">The canvas size that would hold the whole picture.</param>
     Task<GrowChoice> AskGrow(int width, int height);
     /// <param name="note">Set when the file on disk is missing something, to say what.</param>
@@ -103,6 +106,27 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
             (note is null ? "Save" : "Save copy…", () => CloseChoice.Save),
             ("Don't save", () => CloseChoice.Discard),
             ("Cancel", () => CloseChoice.Cancel)) ?? CloseChoice.Cancel;
+
+    public Task OpenFolder(string path) =>
+        owner().Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path));
+
+    public Task ShowShortcuts(IReadOnlyList<(string What, string Keys)> rows)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        foreach (var (what, keys) in rows)
+        {
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var row = grid.RowDefinitions.Count - 1;
+            var name = new TextBlock { Text = what, Margin = new Thickness(0, 2, 24, 2) };
+            var key = new TextBlock { Text = keys, Margin = new Thickness(0, 2, 16, 2) };
+            Grid.SetRow(name, row);
+            Grid.SetRow(key, row);
+            Grid.SetColumn(key, 1);
+            grid.Children.Add(name);
+            grid.Children.Add(key);
+        }
+        return Ask<bool>("Keyboard shortcuts", new ScrollViewer { Content = grid, MaxHeight = 420 }, ("Close", () => true));
+    }
 
     public async Task<GrowChoice> AskGrow(int width, int height) =>
         await Ask<GrowChoice?>("Larger than the canvas",

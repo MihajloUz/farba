@@ -43,7 +43,7 @@ public class ShortcutTests
         { Key.D1, C, "tab.goto1" }, { Key.D2, A, "tab.goto2" },
         { Key.PageUp, M.None, "scroll.up" }, { Key.PageDown, M.None, "scroll.down" },
         { Key.PageUp, S, "scroll.left" }, { Key.PageDown, S, "scroll.right" },
-        { Key.Home, M.None, "scroll.left" }, { Key.End, M.None, "scroll.right" },
+        { Key.Home, M.None, "scroll.home" }, { Key.End, M.None, "scroll.end" },
         { Key.Home, S, "scroll.topLeft" }, { Key.End, S, "scroll.bottomRight" },
         { Key.Home, C, "scroll.centerTopLeft" }, { Key.End, C, "scroll.centerBottomRight" },
         { Key.Back, S, "edit.fillSecondary" }, { Key.T, A, "tools.list" }, { Key.Escape, M.None, "tool.finish" },

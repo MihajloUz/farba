@@ -112,6 +112,10 @@ internal sealed class FakeDialogs : IDialogs
     public GrowChoice Grow { get; set; } = GrowChoice.Keep;
     public int GrowPrompts { get; private set; }
     public Task<GrowChoice> AskGrow(int width, int height) { GrowPrompts++; return Task.FromResult(Grow); }
+    public List<string> Folders { get; } = [];
+    public Task OpenFolder(string path) { Folders.Add(path); return Task.CompletedTask; }
+    public IReadOnlyList<(string What, string Keys)>? Listed { get; private set; }
+    public Task ShowShortcuts(IReadOnlyList<(string What, string Keys)> rows) { Listed = rows; return Task.CompletedTask; }
     public List<string> Offers { get; } = [];
     public string? Accept { get; set; }
     public Task<string?> OfferKeeping(string message, IReadOnlyList<string> formats)
