@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../../src/Farba.App/Farba.App.csproj" />
+  </ItemGroup>
+</Project>

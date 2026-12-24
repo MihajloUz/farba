@@ -1,9 +1,9 @@
 # Version 1.1: the look of Paint.NET
 
-The owner misses Paint.NET on Linux and wants Palitra's interface to match it as exactly as possible. This replaces the cream and dark red style of version 1.
+The owner misses Paint.NET on Linux and wants Farba's interface to match it as exactly as possible. This replaces the cream and dark red style of version 1.
 
 Match: arrangement, sizes, spacing, colors, control types, wording of standard commands, behavior.
-Our own: the name Palitra, the app icon, every icon drawing, all code. Icons use the same subject, colors and size as people expect (blue selection shapes, orange pencil, pink eraser), drawn from scratch. Never trace, copy or commit Paint.NET's images.
+Our own: the name Farba, the app icon, every icon drawing, all code. Icons use the same subject, colors and size as people expect (blue selection shapes, orange pencil, pink eraser), drawn from scratch. Never trace, copy or commit Paint.NET's images.
 
 Reference pictures, for looking only: `.worktrees/reference/` (git-ignored). Sources:
 - https://paint.net/doc/latest/MainWindow.html (light, 5.0)
@@ -13,7 +13,7 @@ Reference pictures, for looking only: `.worktrees/reference/` (git-ignored). Sou
 Sizes below are pixels at 100 % scale, measured on the light 1202 x 867 picture. Check them against the picture when in doubt.
 
 ## Window, top to bottom
-1. Title: `name - Palitra version`, with `*` before the name when unsaved. The system draws the title bar.
+1. Title: `name - Farba version`, with `*` before the name when unsaved. The system draws the title bar.
 2. Menu row, about 28 high: File, Edit, View, Image, Layers, Adjustments, Effects. No Help menu here.
 3. Toolbar row, about 27 high: New, Open, Save | Print | Cut, Copy, Paste, Crop, Deselect | Undo, Redo | Grid, Rulers.
 4. Tool options row, about 27 high: one row of flat controls, starting with `Tool:`, the tool's icon and an arrow. `Finish` with a check mark at the end of the settings, gray while there is nothing to finish.

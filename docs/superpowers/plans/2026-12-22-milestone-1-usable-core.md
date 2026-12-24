@@ -8,7 +8,7 @@
 
 **Tech Stack:** C#, net10.0, Avalonia 12.2.2, SkiaSharp (the version Avalonia.Skia resolves), xunit.v3 4.0.4
 
-**Spec:** docs/superpowers/specs/2026-12-22-palitra-design.md
+**Spec:** docs/superpowers/specs/2026-12-22-farba-design.md
 
 ## Global Constraints
 - Original name, icons, colors, visual style and wording. Never copy Paint.NET code, artwork or documentation text; never decompile it. Only behaviour and shortcuts are matched.
@@ -27,7 +27,7 @@
 - Closing with unsaved changes: Save / Don't save / Cancel (Task 6).
 - Undo during an unfinished stroke: cancels the stroke, history intact (Tasks 2, 4).
 
-## Shared contracts (Task 1, namespace Palitra.Core)
+## Shared contracts (Task 1, namespace Farba.Core)
 Starting point only. `docs/contracts.md` and the code take precedence.
 ```csharp
 readonly record struct Bgra(byte B, byte G, byte R, byte A);
@@ -47,35 +47,35 @@ sealed class ToolContext { Document Document; Bgra Primary, Secondary; double Br
 `Compositor.Render(Document d, RectI area, Surface target) : void`
 
 ### Task 1: Solution and contracts (coordinator)
-**Files:** `Palitra.slnx`, `src/Palitra.{Core,IO,Tools,App}/`, `tests/Palitra.{Core,IO,Tools,App}.Tests/`
+**Files:** `Farba.slnx`, `src/Farba.{Core,IO,Tools,App}/`, `tests/Farba.{Core,IO,Tools,App}.Tests/`
 - [x] Create projects and the contracts above, with one passing smoke test per test project.
 - [x] `dotnet test` passes; commit; create one branch and worktree per agent.
 
 ### Task 2: Documents, history, compositing (paint-net-00)
-**Files:** `src/Palitra.Core/`, `tests/Palitra.Core.Tests/`
+**Files:** `src/Farba.Core/`, `tests/Farba.Core.Tests/`
 **Produces:** working `Document`, `History.Undo/Redo/Entries`, `Compositor`, selections with Replace/Add/Subtract/Intersect/Invert, layer operations (add, delete, duplicate, merge down, move, properties), image operations (crop, resize, canvas size, rotate, flip).
 - [x] Failing tests: edit then undo restores exact pixels; redo reapplies; dispose without commit changes neither pixels nor history; new edit clears redo; 50% white over opaque black gives 127 or 128 per channel; hidden layers are skipped; the last layer cannot be deleted; each image operation undoes to its original size and pixels.
 - [x] Implement, pass, commit per feature.
 
 ### Task 3: File formats (paint-net-00)
-**Files:** `src/Palitra.IO/`, `tests/Palitra.IO.Tests/`
+**Files:** `src/Farba.IO/`, `tests/Farba.IO.Tests/`
 **Produces:** `ImageFile.Load(string path) : Document`, `ImageFile.Save(Document d, string path, SaveOptions o)`; throws `ImageFormatException` with a readable message.
-- [x] Failing tests: PNG round trip is pixel-exact including alpha; native `.palitra` (zip with JSON manifest and PNG layers) keeps every layer property; a truncated file throws `ImageFormatException`; type is detected from content; a failed save leaves the old file byte-identical (write to a temporary file, then rename).
-- [x] Implement PNG, JPEG, BMP, WebP and `.palitra`; pass; commit.
+- [x] Failing tests: PNG round trip is pixel-exact including alpha; native `.farba` (zip with JSON manifest and PNG layers) keeps every layer property; a truncated file throws `ImageFormatException`; type is detected from content; a failed save leaves the old file byte-identical (write to a temporary file, then rename).
+- [x] Implement PNG, JPEG, BMP, WebP and `.farba`; pass; commit.
 
 ### Task 4: Drawing tools (paint-net-88)
-**Files:** `src/Palitra.Tools/Drawing/`, `tests/Palitra.Tools.Tests/`
+**Files:** `src/Farba.Tools/Drawing/`, `tests/Farba.Tools.Tests/`
 **Consumes:** Task 1 contracts. Use a small in-memory transaction fake until Task 2 merges.
 - [x] Failing tests: fast strokes have no gaps; strokes clip to canvas and selection; right button uses the secondary color; eraser lowers alpha; `Cancel` restores pixels; fill respects tolerance in contiguous and global modes; picker reads the clicked color.
 - [x] Implement pencil, brush, eraser, fill, color picker; pass; commit each.
 
 ### Task 5: Selection and move tools (paint-net-88, after Task 2 merges)
-**Files:** `src/Palitra.Tools/Selecting/`, matching tests
+**Files:** `src/Farba.Tools/Selecting/`, matching tests
 - [ ] Failing tests: rectangle, ellipse, lasso and wand select expected pixels; modifier keys add and subtract as documented; moving pixels then undoing restores the source; moving a selection changes no pixels.
 - [ ] Implement, pass, commit.
 
 ### Task 6: Application shell (paint-net-f6)
-**Files:** `src/Palitra.App/`, `tests/Palitra.App.Tests/`
+**Files:** `src/Farba.App/`, `tests/Farba.App.Tests/`
 **Consumes:** Task 1 contracts; stub data until Tasks 2 to 5 merge.
 - [ ] Canvas with checkerboard, zoom to pointer and pan; redraw only invalidated areas.
 - [ ] Menus, tool options, image tabs, status bar; Tools, History, Layers and Colors panels on F5 to F8; light and dark themes; original SVG icons.

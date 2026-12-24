@@ -1,4 +1,4 @@
-// Draws the Palitra window to PNG files without showing anything on the screen.
+// Draws the Farba window to PNG files without showing anything on the screen.
 // Usage: shot <output folder> [picture] [names of the pictures to draw, all without any]
 using Avalonia;
 using Avalonia.Controls;
@@ -7,7 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Palitra.App;
+using Farba.App;
 
 var folder = args[0];
 Directory.CreateDirectory(folder);
@@ -52,11 +52,11 @@ Shot("list", ThemeVariant.Light, "eraser", then: w => w.Run("tools.list"));
 Shot("more", ThemeVariant.Light, "fill", then: w => w.GetVisualDescendants().OfType<ColorsView>().Single().Expanded = true);
 Shot("lasso", ThemeVariant.Dark, "select-ellipse", then: w =>
 {
-    var mask = new Palitra.Core.SelectionMask(w.ActiveDocument.Width, w.ActiveDocument.Height);
+    var mask = new Farba.Core.SelectionMask(w.ActiveDocument.Width, w.ActiveDocument.Height);
     for (var y = 0; y < mask.Height; y++)
         for (var x = 0; x < mask.Width; x++)
             if (Math.Pow((x - 380) / 220.0, 2) + Math.Pow((y - 220) / 160.0, 2) < 1) mask[x, y] = 255;
-    w.ActiveDocument.Select(mask, Palitra.Core.CombineMode.Replace);
+    w.ActiveDocument.Select(mask, Farba.Core.CombineMode.Replace);
 });
 Shot("tile", ThemeVariant.Dark, "brush", 945, 1022);
 Shot("rulers", ThemeVariant.Dark, "gradient", then: w => { w.Run("view.rulers"); w.Run("view.pixelGrid"); });

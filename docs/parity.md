@@ -1,6 +1,6 @@
 # Parity list
 
-What Paint.NET's public documentation describes, and where Palitra stands.
+What Paint.NET's public documentation describes, and where Farba stands.
 All wording here is ours. Source: https://mail.getpaint.net/doc/latest/
 (mainly `KeyboardMouseCommands.html` and the menu, window and tool pages),
 read 2026-12-22.
@@ -369,7 +369,7 @@ Color wheel: LMB sets the active slot, RMB the other. `Ctrl` changes hue only,
 | Format | M | Status |
 |---|---|---|
 | PNG, JPEG, BMP, WebP | 1 | todo |
-| Native layered format (`.palitra`) | 1 | todo |
+| Native layered format (`.farba`) | 1 | todo |
 | `.pdn` | 3 | todo |
 | GIF, TGA, TIFF, DDS, HEIC, AVIF, JPEG XL, JPEG XR | 3 | todo |
 
