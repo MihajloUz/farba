@@ -41,6 +41,7 @@ public class EndToEndTests
         var dialogs = new FakeDialogs { SavePath = path, OpenPath = path };
         var window = new MainWindow(new Engine(), dialogs, new FakeClipboard()) { Width = 1200, Height = 800 };
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         window.Context.BrushSize = 24;
 
         Drag(window, (100, 100), (600, 450));
@@ -71,6 +72,7 @@ public class AvailabilityTests
     {
         var window = new MainWindow(new Engine(), new FakeDialogs(), new FakeClipboard());
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         Assert.All(ToolCatalog.All, tool => Assert.True(window.IsToolAvailable(tool.Id), tool.Id));
     });
 
@@ -91,6 +93,7 @@ public class WandTests
     {
         var window = new MainWindow(new Engine(), new FakeDialogs(), new FakeClipboard()) { Width = 1200, Height = 800 };
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         window.SelectTool("magic-wand");
         Assert.False(window.FinishButton.IsVisible);
 

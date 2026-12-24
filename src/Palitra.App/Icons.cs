@@ -16,6 +16,12 @@ public static class Icons
         using var stream = AssetLoader.Open(new Uri($"avares://Palitra.App/Assets/icons/{name}.svg"));
         var data = string.Join(' ', XDocument.Load(stream).Descendants()
             .Where(e => e.Name.LocalName == "path").Select(e => (string)e.Attribute("d")!));
+        return Draw(data, size);
+    }
+
+    /// <summary>A stroke icon from SVG path data in a 24 by 24 square.</summary>
+    public static Control Draw(string data, double size = 18)
+    {
         var path = new Path
         {
             Data = Geometry.Parse(data),

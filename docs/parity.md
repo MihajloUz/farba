@@ -337,6 +337,7 @@ starting a new one).
 | Line: start cap / dash style / end cap | `,` / `.` / `/` | todo |
 | Line: straight, spline or Bézier with four nubs | tool bar | todo |
 | Shape: next / previous shape | `A` / `Shift+A` | todo |
+| Shape: next dash style | `.` | todo |
 | Shape: keep ratio / resize about centre / both | `Shift` / `Alt` / `Shift+Alt` | todo |
 | Move 1 px / 10 px | arrows / `Ctrl`+arrows | todo |
 | Rotate (15° with `Shift`) | RMB drag; arrows while RMB held | todo |

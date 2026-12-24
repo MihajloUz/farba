@@ -87,6 +87,7 @@ public sealed partial class MainWindow : Window
                 && FocusManager?.GetFocusedElement() is null or CanvasView or MainWindow;
             if (tab || arrow) OnKey(s, e);
         }, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Bubble);
         AddHandler(KeyUpEvent, (_, e) => { if (e.Key == Key.Space) Canvas.SpaceHeld = false; }, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => Canvas.SpaceHeld = false;
         DragDrop.SetAllowDrop(this, true);
@@ -413,6 +414,7 @@ public sealed partial class MainWindow : Window
     {
         var command = _commands[id];
         CommandRan?.Invoke(id);
+        if (TextCommand(id) is { } onText) return onText;
         // A tool must not touch its edit after the document changed under it, so the edit is
         // committed first. Undo drops it instead, and Deselect decides for itself.
         // A stroke in progress is always committed first. Redo must not commit: that would
@@ -475,6 +477,7 @@ public sealed partial class MainWindow : Window
         var typing = FocusManager?.GetFocusedElement() is TextBox;
         if (typing && (modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == 0 && e.Key is < Key.F1 or > Key.F12)
             return;
+        if (!typing && TextKeyDown(e)) return;
 
         if (e.Key == Key.Space)
         {

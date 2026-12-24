@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -16,8 +17,8 @@ public sealed partial class MainWindow
 
     private Control ToolsBody()
     {
-        // Four across keeps the panel above the colors on a short screen.
-        var grid = new WrapPanel { Width = 144 };
+        // Five across keeps the panel above the colors on a short screen.
+        var grid = new WrapPanel { Width = 180 };
         foreach (var tool in ToolCatalog.All)
         {
             var button = new ToggleButton
@@ -48,10 +49,14 @@ public sealed partial class MainWindow
             Children = { Icons.Button("undo", "Undo", () => Run("edit.undo"), 14), redo },
         };
         DockPanel.SetDock(buttons, Dock.Bottom);
+        var list = new ScrollViewer { Content = _historyList };
+        list.AddHandler(PointerPressedEvent, (_, _) => _historyHeld = true, handledEventsToo: true);
+        list.AddHandler(PointerReleasedEvent, (_, _) => _historyHeld = false, handledEventsToo: true);
+        list.AddHandler(PointerCaptureLostEvent, (_, _) => _historyHeld = false, handledEventsToo: true);
         return new DockPanel
         {
             Width = 190, Height = 150,
-            Children = { buttons, new ScrollViewer { Content = _historyList } },
+            Children = { buttons, list },
         };
     }
 
@@ -76,7 +81,24 @@ public sealed partial class MainWindow
             row.Click += (_, _) => { if (!_busy) Guard(() => JumpTo(target)); };
             _historyList.Children.Add(row);
         }
+
+        var shown = (document, position, entries.Count, position == 0 ? null : (object)entries[position - 1]);
+        if (shown == _shownHistory) return;
+        _shownHistory = shown;
+        // After the new rows have their places. Not while the mouse is holding the list.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_historyHeld) return;
+            // Looked up now: a later refresh may have replaced the rows.
+            var at = ActiveDocument.History.Position;
+            if (at >= _historyList.Children.Count) return;
+            _historyList.UpdateLayout();
+            _historyList.Children[at].BringIntoView();
+        }, DispatcherPriority.Background);
     }
+
+    private (Document, int, int, object?) _shownHistory;
+    private bool _historyHeld;
 
     private Task JumpTo(int target)
     {
@@ -170,8 +192,14 @@ public sealed partial class MainWindow
 
     private void RefreshLayers()
     {
-        _layerList.Children.Clear();
         var document = ActiveDocument;
+        if (_rowsFor.SequenceEqual(document.Layers))
+        {
+            UpdateLayerRows(document);
+            return;
+        }
+        _rowsFor = [.. document.Layers];
+        _layerList.Children.Clear();
         for (var i = document.Layers.Count - 1; i >= 0; i--)
         {
             var index = i;
@@ -179,6 +207,8 @@ public sealed partial class MainWindow
             var visible = new CheckBox { IsChecked = layer.Visible, Focusable = false, MinWidth = 0 };
             visible.IsCheckedChanged += (_, _) => Act(() =>
             {
+                // Also raised when a refresh ticks the box to match the layer.
+                if (visible.IsChecked == layer.Visible) return Task.CompletedTask;
                 ActiveDocument.SetLayerProperties(index, Properties(layer) with { Visible = visible.IsChecked == true });
                 return Task.CompletedTask;
             });
@@ -209,18 +239,28 @@ public sealed partial class MainWindow
         }
     }
 
+    private Layer[] _rowsFor = [];
+
+    private void UpdateLayerRows(Document document)
+    {
+        for (var i = 0; i < _rowsFor.Length; i++)
+        {
+            var layer = _rowsFor[i];
+            var row = (Button)_layerList.Children[_rowsFor.Length - 1 - i];
+            var content = (StackPanel)row.Content!;
+            ((CheckBox)content.Children[0]).IsChecked = layer.Visible;
+            ((Image)content.Children[1]).Source = LayerThumbnail(layer);
+            ((TextBlock)content.Children[2]).Text = layer.Name;
+            if (i == document.ActiveLayerIndex) row.Paint(Button.BackgroundProperty, "Selected");
+            else row.Background = Brushes.Transparent;
+        }
+    }
+
     private static LayerProperties Properties(Layer layer) =>
         new(layer.Name, layer.Visible, layer.Opacity, layer.BlendMode);
 
-    private static Avalonia.Media.Imaging.WriteableBitmap LayerThumbnail(Layer layer)
-    {
-        var source = layer.Surface;
-        var small = new Surface(36, 28);
-        for (var y = 0; y < small.Height; y++)
-            for (var x = 0; x < small.Width; x++)
-                small[x, y] = source[x * source.Width / small.Width, y * source.Height / small.Height];
-        return Bitmaps.FromSurface(small);
-    }
+    private static Avalonia.Media.Imaging.WriteableBitmap LayerThumbnail(Layer layer) =>
+        Bitmaps.FromSurface(Thumbnails.Shrink(layer.Surface, 36, 28));
 
     private ColorsView? _colors;
 

@@ -72,10 +72,7 @@ public sealed class ImageTab
     public WriteableBitmap Thumbnail(int size)
     {
         var scale = Math.Min(1.0, (double)size / Math.Max(Composite.Width, Composite.Height));
-        var small = new Surface(Math.Max(1, (int)(Composite.Width * scale)), Math.Max(1, (int)(Composite.Height * scale)));
-        for (var y = 0; y < small.Height; y++)
-            for (var x = 0; x < small.Width; x++)
-                small[x, y] = Composite[x * Composite.Width / small.Width, y * Composite.Height / small.Height];
-        return Bitmaps.FromSurface(small);
+        return Bitmaps.FromSurface(Thumbnails.Shrink(Composite,
+            Math.Max(1, (int)(Composite.Width * scale)), Math.Max(1, (int)(Composite.Height * scale))));
     }
 }

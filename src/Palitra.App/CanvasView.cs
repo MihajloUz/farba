@@ -49,7 +49,7 @@ public sealed class CanvasView : Control
     public event Action<Exception>? ToolFailed;
 
     /// <summary>An error in a tool must not close the app and lose the open images.</summary>
-    private void Use(Action<ITool> call)
+    public void Use(Action<ITool> call)
     {
         if (Tool is not { } tool) return;
         try
@@ -309,32 +309,8 @@ public sealed class CanvasView : Control
         }
     }
 
-    private void DrawOverlay(DrawingContext context, ToolOverlay overlay)
-    {
-        var view = _tab!.View;
-        for (var i = 0; i < overlay.Outline.Count; i++)
-        {
-            var (x1, y1) = overlay.Outline[i];
-            var (x2, y2) = overlay.Outline[(i + 1) % overlay.Outline.Count];
-            var from = view.ToView(new Point(x1, y1));
-            var to = view.ToView(new Point(x2, y2));
-            context.DrawLine(Under, from, to);
-            context.DrawLine(Over, from, to);
-        }
-
-        var edge = new Pen(Palette.Brush(this, "Accent"), 1.5);
-        foreach (var handle in overlay.Handles)
-        {
-            var at = view.ToView(new Point(handle.X, handle.Y));
-            if (handle.Kind == HandleKind.Scale)
-                context.DrawRectangle(Brushes.White, edge, new Rect(at.X - 4, at.Y - 4, 8, 8));
-            else
-            {
-                context.DrawEllipse(Brushes.White, edge, at, 5, 5);
-                if (handle.Kind == HandleKind.RotationCenter) context.DrawEllipse(edge.Brush, null, at, 1.5, 1.5);
-            }
-        }
-    }
+    private void DrawOverlay(DrawingContext context, ToolOverlay overlay) =>
+        OverlayArt.Draw(context, OverlayArt.Of(overlay, _tab!.View), Palette.Brush(this, "Accent"), Under, Over);
 
     private static void DrawCheckerboard(DrawingContext context, Rect area)
     {
