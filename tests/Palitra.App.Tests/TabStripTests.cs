@@ -115,7 +115,7 @@ public class ShortcutListTests
         Dispatcher.UIThread.RunJobs();
         var list = rig.Dialogs.Listed!;
         Assert.Contains(("Undo", "Ctrl+Z"), list);
-        Assert.Contains(("Brush", "B"), list);
+        Assert.Contains(("Paintbrush", "B"), list);
         Assert.Contains(list, row => row.What == "Save" && row.Keys == "Ctrl+S");
         Assert.DoesNotContain(list, row => row.What.Contains('_') || row.Keys.Contains("Oem") || row.Keys.Length == 0);
         Assert.Contains(("Paste selection outline", "Ctrl+Shift+Alt+V"), list);

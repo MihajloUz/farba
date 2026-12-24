@@ -57,9 +57,9 @@ public class MoveTests
         Drag(window, (130, 130), (430, 130)); // the middle is the rotation center
 
         Assert.Equal(Red, Pixel(window, 450, 150));
-        Assert.True(window.FinishButton.IsVisible);
+        Assert.True(window.FinishButton.IsEnabled);
         Press(window, Key.Enter);
-        Assert.False(window.FinishButton.IsVisible);
+        Assert.False(window.FinishButton.IsEnabled);
         Assert.Equal("Move pixels", window.ActiveDocument.History.Entries[^1].Name);
 
         Press(window, Key.Z, KeyModifiers.Control);
@@ -97,7 +97,7 @@ public class MoveTests
         Press(window, key, modifiers);
         Assert.Equal(default, Pixel(window, left - 1, 150));
         Assert.Equal(Red, Pixel(window, left, 150));
-        Assert.True(window.FinishButton.IsVisible);
+        Assert.True(window.FinishButton.IsEnabled);
     });
 
     [Theory]

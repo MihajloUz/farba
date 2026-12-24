@@ -1,6 +1,7 @@
 using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -21,33 +22,34 @@ public sealed partial class MainWindow : Window
     private readonly List<ImageTab> _tabs = [];
     private readonly Dictionary<string, FloatingPanel> _panels = [];
     private readonly Dictionary<string, ITool?> _toolInstances = [];
-    private readonly StackPanel _tabStrip = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    private readonly StackPanel _tabStrip = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     private readonly WrapPanel _options = new() { VerticalAlignment = VerticalAlignment.Top };
     /// <summary>The active options, on top of an invisible copy of every tool's.</summary>
     private readonly Grid _optionsArea = new();
-    private readonly ComboBox _toolList = new()
-    {
-        Width = 180, FontSize = 12, Margin = new Thickness(0, 0, 12, 0),
-    };
+    private readonly ComboBox _toolList = new() { Name = "ToolList", Classes = { "flat" }, Focusable = false };
     private readonly TextBlock _hint = Status();
 
-    /// <summary>Shown while a tool still has an edit that can be adjusted.</summary>
+    /// <summary>Lit while a tool still has an edit that can be adjusted.</summary>
     public Button FinishButton { get; } = new()
     {
-        Content = "Finish", FontSize = 12, Focusable = false, IsVisible = false, Margin = new Thickness(0, 1, 12, 0),
+        Classes = { "flat" }, Focusable = false, IsEnabled = false, Padding = new Thickness(4, 2),
+        Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4,
+            Children = { Icons.Create("check"), new TextBlock { Text = "Finish", VerticalAlignment = VerticalAlignment.Center } },
+        },
     };
     private readonly TextBlock _size = Status();
     private readonly TextBlock _position = Status();
     private readonly TextBlock _angle = Status();
     private readonly TextBox _zoomBox = new()
     {
-        Width = 70, FontSize = 12, MinHeight = 26, Padding = new Thickness(6, 4),
-        VerticalAlignment = VerticalAlignment.Center,
+        Width = 46, MinWidth = 0, MinHeight = 0, Height = 20, Padding = new Thickness(3, 1), BorderThickness = default,
+        Background = Brushes.Transparent, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly Slider _zoomSlider = new()
     {
-        Width = 140, Minimum = 0, Maximum = 1, Focusable = false,
-        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -8, 0, -8),
+        Width = 90, Minimum = 0, Maximum = 1, Focusable = false, VerticalAlignment = VerticalAlignment.Center,
     };
     private ImageTab? _active;
     private bool _syncing;
@@ -59,7 +61,7 @@ public sealed partial class MainWindow : Window
         _backend = backend;
         _dialogs = dialogs;
         _clipboard = clipboard;
-        Canvas = new CanvasView { Covered = CoveredSides };
+        Canvas = new CanvasView();
         Context = new ToolContext(Blank(800, 600));
         MinWidth = 720;
         MinHeight = 480;
@@ -67,11 +69,13 @@ public sealed partial class MainWindow : Window
         Height = 820;
         this.Paint(BackgroundProperty, "Chrome").Paint(ForegroundProperty, "Ink");
 
+        SetUpFrame();
         BuildCommands();
         Content = Layout();
 
         Canvas.PointerAt += p => _position.Text = p is { } at ? $"{Math.Floor(at.X)}, {Math.Floor(at.Y)}" : "";
         Canvas.ViewChanged += RefreshZoom;
+        Canvas.ViewChanged += FadePanels;
         Context.SettingsChanged += Canvas.InvalidateVisual;
         Canvas.StrokeEnded += AfterStroke;
         Canvas.ToolUsed += UpdateRedo;
@@ -113,7 +117,10 @@ public sealed partial class MainWindow : Window
     /// <summary>The engine would cancel an open edit under the tool, so redo waits for it to end.</summary>
     private void UpdateRedo()
     {
-        foreach (var control in _redoControls) control.IsEnabled = !Canvas.EditOpen;
+        var history = ActiveDocument.History;
+        foreach (var control in _redoControls) control.IsEnabled = !Canvas.EditOpen && history.CanRedo;
+        foreach (var control in _selectionControls) control.IsEnabled = !ActiveDocument.Selection.IsEmpty;
+        foreach (var control in _undoControls) control.IsEnabled = Canvas.EditOpen || history.CanUndo;
     }
     public string AngleText => _angle.Text ?? "";
     /// <summary>The active tool's settings.</summary>
@@ -153,24 +160,36 @@ public sealed partial class MainWindow : Window
 
     private Control Layout()
     {
-        var top = new StackPanel { Children = { MenuRow(), ToolRow(), OptionsRow(), TabRow() } };
+        var top = new StackPanel { Children = { TopRows(), OptionsRow() } };
         DockPanel.SetDock(top, Dock.Top);
         var status = StatusRow();
         DockPanel.SetDock(status, Dock.Bottom);
 
         var overlay = new Canvas();
-        void AddPanel(string id, string title, Corner corner, Control body)
+        void AddPanel(string id, string title, Corner corner, Control body, double height = 0, double width = double.NaN)
         {
-            var panel = new FloatingPanel(title, corner, body);
-            panel.SizeChanged += (_, _) => { panel.Place(); Canvas.Refit(); };
+            var panel = new FloatingPanel(title, corner, body, height, width);
+            panel.SizeChanged += (_, _) => panel.Place();
+            panel.Moved += FadePanels;
+            panel.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsVisibleProperty) _panelToggles[id].IsChecked = panel.IsVisible;
+            };
             _panels[id] = panel;
             overlay.Children.Add(panel);
         }
-        AddPanel("tools", "Tools", Corner.TopLeft, ToolsBody());
-        AddPanel("history", "History", Corner.TopRight, HistoryBody());
-        AddPanel("layers", "Layers", Corner.BottomRight, LayersBody());
+        AddPanel("tools", "Tools", Corner.TopLeft, ToolsBody(), width: 52);
+        AddPanel("history", "History", Corner.TopRight, HistoryBody(), 345);
+        AddPanel("layers", "Layers", Corner.BottomRight, LayersBody(), 315);
         AddPanel("colors", "Colors", Corner.BottomLeft, ColorsBody());
-        overlay.SizeChanged += (_, _) => { foreach (var panel in _panels.Values) panel.Place(); };
+        overlay.SizeChanged += (_, e) =>
+        {
+            var room = e.NewSize.Height - 3 * FloatingPanel.Gap;
+            _panels["layers"].FitHeight(Math.Max(room - 345, room / 2));
+            _panels["history"].FitHeight(room - Math.Min(315, Math.Max(room - 345, room / 2)));
+            foreach (var panel in _panels.Values) panel.Place();
+        };
+        overlay.ClipToBounds = true;
 
         return new DockPanel { Children = { top, status, new Grid { Children = { Canvas, overlay } } } };
     }
@@ -178,7 +197,8 @@ public sealed partial class MainWindow : Window
     private MenuItem Item(string id)
     {
         var command = _commands[id];
-        var item = new MenuItem { Header = command.Title, InputGesture = command.Keys.FirstOrDefault() };
+        var item = new MenuItem { Header = MenuTitle(command), InputGesture = command.Keys.FirstOrDefault() };
+        if (MenuIcons.TryGetValue(id, out var icon)) item.Icon = Icons.Create(icon);
         item.Click += (_, _) => Run(id);
         if (id == "edit.redo") _redoControls.Add(item);
         return item;
@@ -200,14 +220,14 @@ public sealed partial class MainWindow : Window
         var edit = Submenu("_Edit", "edit.undo", "edit.redo", "-", "edit.cut", "edit.copy", "edit.copyMerged",
             "edit.paste", "edit.pasteLayer", "edit.pasteImage", "-", "edit.copySelection", "-", "edit.erase",
             "edit.fill", "edit.invertSelection", "edit.selectAll", "edit.deselect");
-        edit.Items.Insert(edit.Items.IndexOf(edit.Items.OfType<MenuItem>().First(i => i.Header is "Copy selection outline")) + 1,
-            Submenu("Paste selection outline", "edit.pasteSelection", "edit.pasteSelection.add",
+        edit.Items.Insert(edit.Items.IndexOf(edit.Items.OfType<MenuItem>().First(i => i.Header is "Copy Selection")) + 1,
+            Submenu("Paste Selection", "edit.pasteSelection", "edit.pasteSelection.add",
                 "edit.pasteSelection.subtract", "edit.pasteSelection.intersect", "edit.pasteSelection.xor"));
         var view = Submenu("_View", "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection",
-            "view.actualSize", "-", "view.pixelGrid", "-");
-        view.Items.Add(Submenu("_Theme", "view.themeSystem", "view.themeLight", "view.themeDark"));
-        var menu = new Menu
+            "view.actualSize", "-", "view.pixelGrid");
+        return new Menu
         {
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0), Background = Brushes.Transparent,
             Items =
             {
                 file,
@@ -220,111 +240,38 @@ public sealed partial class MainWindow : Window
                     "layers.visibility", "layers.import", "-", "layers.flipHorizontal", "layers.flipVertical",
                     "layers.rotate180", "-", "layers.goTop", "layers.goAbove", "layers.goBelow", "layers.goBottom",
                     "-", "layers.properties"),
-                Submenu("_Help", "help.shortcuts", "help.about"),
             },
         };
-        var toggles = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (id, label) in new[] { ("tools", "Tools"), ("history", "History"), ("layers", "Layers"), ("colors", "Colors") })
-        {
-            var button = new Button { Content = label, FontSize = 12, Background = Brushes.Transparent, Focusable = false };
-            button.Click += (_, _) => Run($"panel.{id}");
-            toggles.Children.Add(button);
-        }
-        DockPanel.SetDock(toggles, Dock.Right);
-        return new DockPanel { Children = { toggles, menu } };
-    }
-
-    private Control ToolRow()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 2) };
-        (string Icon, string Command)[] buttons =
-        [
-            ("new", "file.new"), ("open", "file.open"), ("save", "file.save"), ("", ""),
-            ("cut", "edit.cut"), ("copy", "edit.copy"), ("paste", "edit.paste"), ("crop", "image.crop"),
-            ("deselect", "edit.deselect"), ("", ""), ("undo", "edit.undo"), ("redo", "edit.redo"), ("", ""),
-            ("grid", "view.pixelGrid"),
-        ];
-        foreach (var (icon, id) in buttons)
-        {
-            if (icon == "")
-            {
-                row.Children.Add(new Border { Width = 1, Margin = new Thickness(6, 4) }.Paint(Border.BackgroundProperty, "Line"));
-                continue;
-            }
-            var command = _commands[id];
-            var tip = command.Title.Replace("_", "").TrimEnd('…');
-            if (command.Keys.Length > 0) tip += $" ({command.Keys[0]})";
-            var button = Icons.Button(icon, tip, () => Run(id));
-            if (id == "edit.redo") _redoControls.Add(button);
-            row.Children.Add(button);
-        }
-        return row;
     }
 
     private Control OptionsRow()
     {
-        _toolList.ItemsSource = ToolCatalog.All
-            .Select(t => new ComboBoxItem { Content = t.Name, IsEnabled = IsToolAvailable(t.Id) }).ToList();
-        _toolList.Focusable = false;
+        _toolList.ItemsSource = ToolCatalog.WindowOrder.Where(t => IsToolAvailable(t.Id)).ToList();
+        _toolList.ItemTemplate = new FuncDataTemplate<ToolInfo>((tool, _) => tool is null ? null : new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 12,
+            Children = { Icons.Create(tool.Id), new TextBlock { Text = tool.Name, VerticalAlignment = VerticalAlignment.Center } },
+        });
+        _toolList.SelectionBoxItemTemplate = new FuncDataTemplate<ToolInfo>((tool, _) => tool is null ? null : Icons.Create(tool.Id));
         _toolList.SelectionChanged += (_, _) =>
         {
-            if (!_syncing && _toolList.SelectedIndex >= 0) SelectTool(ToolCatalog.All[_toolList.SelectedIndex].Id);
+            if (!_syncing && _toolList.SelectedItem is ToolInfo tool) SelectTool(tool.Id);
         };
         ToolTip.SetTip(FinishButton, "Finish the current edit (Enter)");
         FinishButton.Click += (_, _) => Run("tool.finish");
-        // The button's room is always taken, so that showing it does not rewrap the options.
-        var finish = new Border { Width = 72, Child = FinishButton, VerticalAlignment = VerticalAlignment.Top };
-        DockPanel.SetDock(finish, Dock.Right);
         _optionsArea.Children.Add(_options);
         // Built after the first frame, to keep it out of the startup time.
         Dispatcher.UIThread.Post(ReserveOptionRoom, DispatcherPriority.Background);
+        var picker = Cell(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 2,
+            Children = { new TextBlock { Text = "Tool:", VerticalAlignment = VerticalAlignment.Center }, _toolList, ToolOptions.Bar() },
+        });
         return OptionsBar = new Border
         {
-            MinHeight = 76, Padding = new Thickness(8, 3), BorderThickness = new Thickness(0, 1),
-            Child = new DockPanel { Children = { Cell(_toolList), finish, _optionsArea } },
-        }.Paint(Border.BorderBrushProperty, "Line");
-    }
-
-    private Control TabRow() => new ScrollViewer
-    {
-        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-        VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-        Content = _tabStrip,
-        Padding = new Thickness(8, 4),
-    };
-
-    private Control StatusRow()
-    {
-        _zoomBox.KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Enter) return;
-            if (double.TryParse(_zoomBox.Text?.TrimEnd('%', ' '), out var percent) && percent > 0)
-                Canvas.ZoomTo(percent / 100);
-            Canvas.Focus();
-            e.Handled = true;
+            MinHeight = 28, Padding = new Thickness(8, 0, 4, 1), HorizontalAlignment = HorizontalAlignment.Stretch,
+            Child = new DockPanel { Children = { picker, _optionsArea } },
         };
-        _zoomSlider.ValueChanged += (_, _) =>
-        {
-            if (!_syncing) Canvas.ZoomTo(FromSlider(_zoomSlider.Value));
-        };
-        var fit = new Button { Content = "Fit", FontSize = 12, Focusable = false, MinHeight = 24, Padding = new Thickness(8, 2) };
-        ToolTip.SetTip(fit, "Fit the image to the window, or go back (Ctrl+B)");
-        fit.Click += (_, _) => Run("view.zoomWindow");
-
-        var right = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 16,
-            Children = { _angle, _size, _position, _zoomBox, fit, _zoomSlider },
-        };
-        _size.MinWidth = 90;
-        _position.MinWidth = 80;
-        DockPanel.SetDock(right, Dock.Right);
-        _hint.TextTrimming = TextTrimming.CharacterEllipsis;
-        return new Border
-        {
-            Height = 38, Padding = new Thickness(10, 0), BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = new DockPanel { Children = { right, _hint } },
-        }.Paint(Border.BorderBrushProperty, "Line");
     }
 
     private static double FromSlider(double t) =>
@@ -338,16 +285,12 @@ public sealed partial class MainWindow : Window
         .Select(p => new Rect(Avalonia.Controls.Canvas.GetLeft(p), Avalonia.Controls.Canvas.GetTop(p),
             p.Bounds.Width, p.Bounds.Height));
 
-    private (double Left, double Right) CoveredSides()
+    /// <summary>Panels over the picture turn see-through.</summary>
+    private void FadePanels()
     {
-        double left = 0, right = 0;
-        foreach (var panel in _panels.Values.Where(p => p.IsVisible && p.Bounds.Width > 0))
-        {
-            var width = panel.Bounds.Width + 2 * FloatingPanel.Gap;
-            if (panel.Corner is Corner.TopLeft or Corner.BottomLeft) left = Math.Max(left, width);
-            else right = Math.Max(right, width);
-        }
-        return (left, right);
+        if (_active is null) return;
+        var picture = new Rect(_active.View.Offset, new Size(ActiveDocument.Width, ActiveDocument.Height) * _active.View.Zoom);
+        foreach (var panel in _panels.Values) panel.Covers = panel.Frame.Intersects(picture);
     }
 
     // Recent files
@@ -629,28 +572,36 @@ public sealed partial class MainWindow : Window
         RefreshZoom();
         UpdateRedo();
         foreach (var (id, button) in _toolButtons) button.IsChecked = id == ToolId;
+        if (_hintIcon.Tag as string != ToolId) (_hintIcon.Tag, _hintIcon.Content) = (ToolId, Icons.Create(ToolId));
         _hint.Text = ToolCatalog.Get(ToolId).Hint;
-        FinishButton.IsVisible = Canvas.Tool?.HasLiveEdit == true;
+        if (_gridToggle is not null) _gridToggle.IsChecked = Canvas.PixelGrid;
+        FinishButton.IsEnabled = Canvas.Tool?.HasLiveEdit == true;
         ShowAngle();
         _size.Text = $"{ActiveDocument.Width} × {ActiveDocument.Height}";
-        Title = $"{ActiveTab.Name}{(ActiveTab.IsDirty ? "*" : "")} - {AppInfo.Name}";
+        Title = _title.Text = $"{(ActiveTab.IsDirty ? "*" : "")}{ActiveTab.Name} - {AppInfo.Name} {AppInfo.Version}";
         Canvas.InvalidateVisual();
     }
 
     private void RefreshOptions()
     {
         _syncing = true;
-        _toolList.SelectedIndex = Array.FindIndex(ToolCatalog.All, t => t.Id == ToolId);
+        _toolList.SelectedItem = ToolCatalog.Get(ToolId);
         _syncing = false;
         _options.Children.Clear();
+        _finishCell ??= Cell(new StackPanel
+            { Orientation = Orientation.Horizontal, Children = { ToolOptions.Bar(), FinishButton } });
         _options.Children.AddRange(ToolOptions.For(ToolId, Context, () => Dispatcher.UIThread.Post(RefreshOptions))
             .Select(Cell));
+        _options.Children.Add(_finishCell);
     }
+
+    /// <summary>The Finish button, which follows the settings of every tool.</summary>
+    private Control? _finishCell;
 
     private static Control Cell(Control item)
     {
         item.VerticalAlignment = VerticalAlignment.Center;
-        return new Border { MinHeight = 34, Child = item, VerticalAlignment = VerticalAlignment.Top };
+        return new Border { MinHeight = 27, Child = item, Tag = item.Tag, VerticalAlignment = VerticalAlignment.Top };
     }
 
     /// <summary>
@@ -666,6 +617,7 @@ public sealed partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Top, Opacity = 0, IsHitTestVisible = false, IsEnabled = false,
             };
             room.Children.AddRange(ToolOptions.For(tool.Id, Context, () => { }).Select(Cell));
+            room.Children.Add(new Border { Width = 80, Height = 27 });
             _optionsArea.Children.Insert(0, room);
         }
     }
@@ -685,31 +637,8 @@ public sealed partial class MainWindow : Window
         _tabStrip.Children.Clear();
         foreach (var tab in _tabs)
         {
-            var close = Icons.Button("close", "Close", () => Act(() => CloseTab(tab)), 9);
-            // Click bubbles, so without this the card would show the tab that was just closed.
-            close.Click += (_, e) => e.Handled = true;
-            var card = new Button
-            {
-                Focusable = false, Padding = new Thickness(6, 3), Background = Brushes.Transparent,
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 8,
-                    Children =
-                    {
-                        new Image { Source = tab.Thumbnail(56), MaxWidth = 56, MaxHeight = 36 },
-                        new TextBlock
-                        {
-                            Text = tab.Name + (tab.IsDirty ? " *" : ""), FontSize = 12,
-                            VerticalAlignment = VerticalAlignment.Center,
-                        },
-                        close,
-                    },
-                },
-                ContextMenu = TabMenu(tab),
-            };
-            ToolTip.SetTip(card, tab.Path ?? tab.Name);
-            if (tab == ActiveTab) card.Paint(Button.BackgroundProperty, "Selected");
-            card.Click += (_, _) => Show(tab);
+            var card = ImageCard(tab);
+            ((Button)card).Click += (_, _) => Show(tab);
             card.PointerReleased += (_, e) =>
             {
                 if (e.InitialPressMouseButton == MouseButton.Middle) Act(() => CloseTab(tab));

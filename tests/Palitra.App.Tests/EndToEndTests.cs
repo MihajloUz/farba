@@ -95,18 +95,18 @@ public class WandTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         window.SelectTool("magic-wand");
-        Assert.False(window.FinishButton.IsVisible);
+        Assert.False(window.FinishButton.IsEnabled);
 
         var middle = window.Canvas.TranslatePoint(window.Canvas.Tab!.View.ToView(new Point(400, 300)), window)!.Value;
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Assert.NotEmpty(window.Canvas.SelectionEdges);
-        Assert.True(window.FinishButton.IsVisible);
+        Assert.True(window.FinishButton.IsEnabled);
 
         window.FinishButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        Assert.False(window.FinishButton.IsVisible);
+        Assert.False(window.FinishButton.IsEnabled);
         Assert.False(window.Canvas.Tool!.HasLiveEdit);
     });
 }

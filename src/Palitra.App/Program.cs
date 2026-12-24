@@ -7,6 +7,7 @@ namespace Palitra.App;
 public static class AppInfo
 {
     public const string Name = "Palitra";
+    public const string Version = "1.1";
 }
 
 public sealed class App : Application

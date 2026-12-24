@@ -190,7 +190,7 @@ public class TextInputTests
         Assert.NotEqual(typed, typist.Picture());
 
         typist.Press(Key.Escape);
-        Assert.False(typist.Window.FinishButton.IsVisible);
+        Assert.False(typist.Window.FinishButton.IsEnabled);
         Assert.Equal("Text", typist.Window.ActiveDocument.History.Entries[^1].Name);
         typist.Press(Key.Z, KeyModifiers.Control);
         Assert.Equal(before, typist.Picture());
@@ -245,9 +245,7 @@ public class TextInputTests
     {
         var window = new Typist().Window;
 
-        var names = window.OptionControls.Select(c => ((Border)c).Child!).Select(c => c is CheckBox box
-            ? (string)box.Content!
-            : ((TextBlock)((StackPanel)c).Children[0]).Text!);
+        var names = window.OptionControls.Select(c => c.Tag).OfType<string>();
 
         Assert.Equal(["Font", "Size", "Bold", "Italic", "Underline", "Strikeout", "Align", "Antialias", "Blend"], names);
     });

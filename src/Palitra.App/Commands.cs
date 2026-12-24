@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         "scroll.centerTopLeft", "scroll.centerBottomRight",
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
-        "tools.list", "tab.menu", "help.shortcuts", "help.about",
+        "tools.list", "tab.menu", "help.shortcuts", "help.about", "help.menu",
         "shape.next", "shape.previous", "line.startCap", "line.dash", "line.endCap",
     ];
 
@@ -205,7 +205,8 @@ public sealed partial class MainWindow
             return Task.CompletedTask;
         }, G(K.OemMinus, A), G(K.Subtract, A));
         Edit("help.shortcuts", "_Keyboard shortcuts", () => _dialogs.ShowShortcuts(Shortcuts()));
-        Edit("help.about", "_About", () => _dialogs.ShowError($"{AppInfo.Name}: an open-source image editor."));
+        Look("help.menu", "Help menu", () => HelpButton.Flyout!.ShowAt(HelpButton), G(K.H, A));
+        Edit("help.about", "_About", () => _dialogs.ShowError($"{AppInfo.Name} {AppInfo.Version}: an open-source image editor."));
     }
 
     private (Key Key, long At) _lastHomeOrEnd;

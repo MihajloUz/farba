@@ -64,14 +64,14 @@ public class DrawingToolTests
         Drag(window, (100, 100), (300, 200));
         var drawn = Picture(window);
         Assert.NotEqual(before, drawn);
-        Assert.True(window.FinishButton.IsVisible);
+        Assert.True(window.FinishButton.IsEnabled);
 
         window.Context.Primary = Red;
         Dispatcher.UIThread.RunJobs();
         Assert.NotEqual(drawn, Picture(window));
 
         Press(window, Key.Enter);
-        Assert.False(window.FinishButton.IsVisible);
+        Assert.False(window.FinishButton.IsEnabled);
         Assert.Equal(entry, window.ActiveDocument.History.Entries[^1].Name);
         Press(window, Key.Z, KeyModifiers.Control);
         Assert.Equal(before, Picture(window));
@@ -175,7 +175,7 @@ public class DrawingToolTests
         Assert.Equal((LineCap.Round, LineDash.Dash, LineCap.Round),
             (window.Context.StartCap, window.Context.LineDash, window.Context.EndCap));
         Assert.NotEqual(plain, Picture(window));
-        Assert.True(window.FinishButton.IsVisible);
+        Assert.True(window.FinishButton.IsEnabled);
     });
 
     [Fact]

@@ -120,17 +120,10 @@ public sealed class CanvasView : Control
         Refit();
     }
 
-    /// <summary>Space taken at the left and right edges by floating panels.</summary>
-    public Func<(double Left, double Right)> Covered { get; set; } = () => default;
-
     private Viewport FittedView()
     {
-        var (left, right) = Covered();
-        // Narrow windows use the whole width; a tiny picture between panels would be worse.
-        if (Bounds.Width - left - right < 320) (left, right) = (0, 0);
         var view = new Viewport();
-        view.Fit(ImageSize, new Size(Bounds.Width - left - right, Bounds.Height));
-        view.Offset += new Point(left, 0);
+        view.Fit(ImageSize, Bounds.Size);
         return view;
     }
 
