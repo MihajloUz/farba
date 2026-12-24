@@ -4,7 +4,7 @@ A shape is (path, fill, stroke, width, dash). "ink" follows the theme's text col
 """
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[2] / "src/Palitra.App/Assets/icons"
+OUT = Path(__file__).resolve().parents[2] / "src/Farba.App/Assets/icons"
 BLUE, SKY, DEEP = "#3C7FBD", "#C3E4FA", "#2A5F94"
 STEEL, PALE, SHADE = "#5C6670", "#F4F7FA", "#A9B4BE"
 ORANGE, SAND, RED, GREEN, PURPLE = "#E88B2D", "#F8D59A", "#CC4B4B", "#4B9B57", "#7E57B5"

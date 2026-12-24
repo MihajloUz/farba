@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Farba.Core/Farba.Core.csproj" />
+    <Project Path="src/Farba.IO/Farba.IO.csproj" />
+    <Project Path="src/Farba.Tools/Farba.Tools.csproj" />
+    <Project Path="src/Farba.App/Farba.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Farba.Core.Tests/Farba.Core.Tests.csproj" />
+    <Project Path="tests/Farba.IO.Tests/Farba.IO.Tests.csproj" />
+    <Project Path="tests/Farba.Tools.Tests/Farba.Tools.Tests.csproj" />
+    <Project Path="tests/Farba.App.Tests/Farba.App.Tests.csproj" />
+  </Folder>
+</Solution>

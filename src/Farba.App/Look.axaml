@@ -1,0 +1,349 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Farba.App.Look">
+  <Styles.Resources>
+    <ResourceDictionary>
+      <!-- Push buttons are grey boxes; the "flat" ones of the tool bars only show when pointed at. -->
+      <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource Push}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PushLine}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="14,3" />
+        <Setter Property="MinHeight" Value="23" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}" RecognizesAccessKey="True"
+                              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                              Foreground="{TemplateBinding Foreground}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^.flat">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderBrush" Value="Transparent" />
+          <Setter Property="MinHeight" Value="0" />
+          <Setter Property="Padding" Value="3" />
+        </Style>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource Hover}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource HoverLine}" />
+        </Style>
+        <Style Selector="^:pressed">
+          <Setter Property="Background" Value="{DynamicResource Selected}" />
+        </Style>
+        <Style Selector="^.selected">
+          <Setter Property="Background" Value="{DynamicResource Selected}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource SelectedLine}" />
+        </Style>
+        <Style Selector="^.caption">
+          <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="^.red">
+          <Setter Property="Background" Value="#C75050" />
+          <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="^.red:pointerover">
+          <Setter Property="Background" Value="#E04343" />
+        </Style>
+        <Style Selector="^:disabled">
+          <Setter Property="Opacity" Value="0.35" />
+        </Style>
+      </ControlTheme>
+
+      <ControlTheme x:Key="{x:Type ToggleButton}" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="3" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource Hover}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource HoverLine}" />
+        </Style>
+        <Style Selector="^:checked">
+          <Setter Property="Background" Value="{DynamicResource Selected}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource SelectedLine}" />
+        </Style>
+        <Style Selector="^:disabled">
+          <Setter Property="Opacity" Value="0.35" />
+        </Style>
+      </ControlTheme>
+
+      <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="6,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <DockPanel Background="{TemplateBinding Background}">
+              <Border Name="Box" DockPanel.Dock="Left" Width="13" Height="13" BorderThickness="1"
+                      VerticalAlignment="Center" Background="{DynamicResource Field}" BorderBrush="{DynamicResource Tick}">
+                <Path Name="Mark" IsVisible="False" Data="M2,5.5L4.5,8L9,2.5" StrokeThickness="1.5"
+                      Stroke="{DynamicResource Tick}" />
+              </Border>
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}" RecognizesAccessKey="True"
+                                Padding="{TemplateBinding Padding}" VerticalContentAlignment="Center"
+                                IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </DockPanel>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:checked /template/ Path#Mark">
+          <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#Box">
+          <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="^:disabled">
+          <Setter Property="Opacity" Value="0.35" />
+        </Style>
+      </ControlTheme>
+
+      <!-- A setting that is on or off, shown as a picture in the tool options. -->
+      <ControlTheme x:Key="IconCheck" TargetType="CheckBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Padding="3"
+                              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="1" />
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource Hover}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource HoverLine}" />
+        </Style>
+        <Style Selector="^:checked">
+          <Setter Property="Background" Value="{DynamicResource Selected}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource SelectedLine}" />
+        </Style>
+      </ControlTheme>
+
+      <!-- A number to type over, without a border or arrows of its own. -->
+      <ControlTheme x:Key="BareNumber" TargetType="NumericUpDown">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <TextBox Name="PART_TextBox" Text="{TemplateBinding Text, Mode=TwoWay}" IsReadOnly="{TemplateBinding IsReadOnly}"
+                     MinHeight="0" MinWidth="0" Height="20" Padding="4,1" BorderThickness="0" Background="Transparent"
+                     VerticalContentAlignment="Center" />
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+
+      <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="5,0,2,0" />
+        <Setter Property="MinHeight" Value="22" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="MaxDropDownHeight" Value="480" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Panel>
+              <Border Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}">
+                <DockPanel>
+                  <Path Name="Arrow" DockPanel.Dock="Right" Data="M0,0L4,4L8,0" Stroke="{DynamicResource Ink}"
+                        StrokeThickness="1" Margin="4,1,6,0" VerticalAlignment="Center" />
+                  <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                    ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                    Padding="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+              <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}" PlacementTarget="Frame"
+                     Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True" InheritsTransform="True"
+                     MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                     MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource FieldLine}" BorderThickness="1">
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Panel>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^.flat">
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="BorderBrush" Value="Transparent" />
+          <Setter Property="Padding" Value="3,0" />
+        </Style>
+        <Style Selector="^.flat /template/ Path#Arrow">
+          <Setter Property="Data" Value="M0,0L6,0L3,3Z" />
+          <Setter Property="Fill" Value="{DynamicResource Ink}" />
+          <Setter Property="StrokeThickness" Value="0" />
+          <Setter Property="Margin" Value="4,1,5,0" />
+        </Style>
+        <Style Selector="^:pointerover">
+          <Setter Property="BorderBrush" Value="{DynamicResource HoverLine}" />
+        </Style>
+        <Style Selector="^.flat:pointerover">
+          <Setter Property="Background" Value="{DynamicResource Hover}" />
+        </Style>
+      </ControlTheme>
+
+      <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="Padding" Value="5,3" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="1" />
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:selected">
+          <Setter Property="Background" Value="{DynamicResource Selected}" />
+        </Style>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource Hover}" />
+          <Setter Property="BorderBrush" Value="{DynamicResource HoverLine}" />
+        </Style>
+      </ControlTheme>
+
+      <!-- Number fields have two small arrows, one above the other. -->
+      <ControlTheme x:Key="SpinArrow" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource Push}" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource PushLine}" BorderThickness="1">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource Hover}" />
+        </Style>
+        <Style Selector="^:pressed">
+          <Setter Property="Background" Value="{DynamicResource Selected}" />
+        </Style>
+        <Style Selector="^:disabled">
+          <Setter Property="Opacity" Value="0.5" />
+        </Style>
+      </ControlTheme>
+      <ControlTheme x:Key="{x:Type ButtonSpinner}" TargetType="ButtonSpinner">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}">
+              <Grid ColumnDefinitions="*,17">
+                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                                  VerticalContentAlignment="Center" />
+                <Grid Name="PART_SpinnerPanel" Grid.Column="1" RowDefinitions="*,*" IsVisible="{TemplateBinding ShowButtonSpinner}">
+                  <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource SpinArrow}" Grid.Row="0">
+                    <Path Data="M0,3L3,0L6,3Z" Fill="{DynamicResource Ink}" />
+                  </RepeatButton>
+                  <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource SpinArrow}" Grid.Row="1">
+                    <Path Data="M0,0L3,3L6,0Z" Fill="{DynamicResource Ink}" />
+                  </RepeatButton>
+                </Grid>
+              </Grid>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+      <ControlTheme x:Key="SliderRun" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Panel Background="Transparent">
+              <Border Height="1" Background="{DynamicResource Muted}" VerticalAlignment="Center" />
+            </Panel>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+      <ControlTheme x:Key="{x:Type Slider}" TargetType="Slider">
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Track Name="PART_Track" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                   Value="{TemplateBinding Value, Mode=TwoWay}" Orientation="{TemplateBinding Orientation}"
+                   IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+              <Track.DecreaseButton>
+                <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource SliderRun}" />
+              </Track.DecreaseButton>
+              <Track.IncreaseButton>
+                <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource SliderRun}" />
+              </Track.IncreaseButton>
+              <Thumb Name="thumb" Width="10">
+                <Thumb.Template>
+                  <ControlTemplate>
+                    <Path Data="M.5,.5H9.5V10L5,14.5L.5,10Z" Fill="{DynamicResource Push}"
+                          Stroke="{DynamicResource Muted}" StrokeThickness="1" VerticalAlignment="Center" />
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="Segoe UI, Open Sans, Noto Sans, DejaVu Sans, sans-serif" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="{DynamicResource Chrome}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="PopupRoot, OverlayPopupHost">
+    <Setter Property="FontFamily" Value="Segoe UI, Open Sans, Noto Sans, DejaVu Sans, sans-serif" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="22" />
+  </Style>
+  <Style Selector="MenuItem /template/ Path#PART_ChevronPath">
+    <Setter Property="Data" Value="M0,0L4,4L0,8Z" />
+    <Setter Property="Fill" Value="{DynamicResource Ink}" />
+    <Setter Property="Stretch" Value="None" />
+    <Setter Property="Width" Value="5" />
+    <Setter Property="Height" Value="9" />
+  </Style>
+  <Style Selector="Menu">
+    <Setter Property="Height" Value="26" />
+  </Style>
+  <Style Selector="Menu > MenuItem">
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Height" Value="24" />
+  </Style>
+  <Style Selector="ToolTip">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="6,3" />
+  </Style>
+  <Style Selector="NumericUpDown, TextBox">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="22" />
+  </Style>
+</Styles>

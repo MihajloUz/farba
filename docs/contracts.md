@@ -1,7 +1,7 @@
 # Shared contracts
 
 Agreed names between Core, IO, Tools and App. Ask the coordinator before
-changing one. `src/Palitra.Core/Tooling.cs` holds the tool types.
+changing one. `src/Farba.Core/Tooling.cs` holds the tool types.
 
 ## Painting and repainting
 - Call `IEditTransaction.Touch(area)` before writing to `area`. It keeps the old
@@ -55,7 +55,7 @@ void FillSelection(Bgra color)
 void Paste(Surface pixels, int x, int y)         // into the active layer, selects the pasted area
 ```
 
-## Files (`Palitra.IO`)
+## Files (`Farba.IO`)
 ```csharp
 Document ImageFile.Load(string path)
 SaveResult ImageFile.Save(Document document, string path, SaveOptions options)
@@ -63,15 +63,15 @@ enum SaveResult { Complete, LayersLost, TransparencyLost }
 sealed record SaveOptions { int Quality = 95; bool Lossless = false; }
 sealed class ImageFormatException : Exception
 ```
-- `Load` judges the type by content: PNG, JPEG, BMP, WebP or `.palitra`. It
+- `Load` judges the type by content: PNG, JPEG, BMP, WebP or `.farba`. It
   applies a JPEG's camera orientation. The result is not dirty.
-- `Save` picks the format from the extension (`.palitra`, `.png`, `.jpg`,
+- `Save` picks the format from the extension (`.farba`, `.png`, `.jpg`,
   `.jpeg`, `.bmp`, `.webp`). Every format except
-  `.palitra` holds the flattened image, so the app asks before saving layers to
+  `.farba` holds the flattened image, so the app asks before saving layers to
   one.
 - `Save` calls `MarkSaved` only when it returns `Complete`. Otherwise the
   document stays dirty and the app says what the file does not hold.
-  - `LayersLost`: a format other than `.palitra`, unless the document is a single
+  - `LayersLost`: a format other than `.farba`, unless the document is a single
     visible layer at full opacity with Normal blending.
   - `TransparencyLost`: JPEG or BMP, and some pixel is not fully opaque, so it was
     put on white. When both apply, the result is `LayersLost`.
@@ -90,11 +90,11 @@ sealed class ImageFormatException : Exception
 - Missing files, full disks and permissions stay `IOException` or
   `UnauthorizedAccessException`. The app catches those too.
 - Limits: 65535 pixels per side, 250 megapixels per image, and 1000 layers or
-  1000 megapixels across all layers in a `.palitra` file.
+  1000 megapixels across all layers in a `.farba` file.
   `Save` and `Load` use the same check, so a file that saves also opens. Past a
   limit, `Save` throws `ImageFormatException` and writes nothing.
 
-## Adjustments (`Palitra.Tools.Adjustments`)
+## Adjustments (`Farba.Tools.Adjustments`)
 ```csharp
 record AdjustmentSetting(string Id, string Label, double Minimum, double Maximum,
                          double Default, double Step, string? LinkGroup = null)
@@ -135,7 +135,7 @@ sealed class AdjustmentSession : IDisposable {
   default. Passing another kind of parameters throws `ArgumentException`.
 - Defaults change nothing, except posterize (16 steps) and sepia (100).
 
-## Effects (`Palitra.Tools.Effects`)
+## Effects (`Farba.Tools.Effects`)
 ```csharp
 interface IImageOperation { string Id; string Name; IReadOnlyList<AdjustmentSetting> Settings;
                             AdjustmentParameters Defaults; bool HasDialog }   // also the base of IAdjustment
