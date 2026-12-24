@@ -200,11 +200,11 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
 
     public async Task<(int Width, int Height, Resampling Mode)?> AskResize(int width, int height)
     {
-        var w = Number(width, Document.MaxDimension);
-        var h = Number(height, Document.MaxDimension);
+        var size = new ResizeForm(width, height);
         var mode = Pick(Resampling.Bicubic);
-        return await Ask<(int, int, Resampling)?>("Resize", Form(("Width (px)", w), ("Height (px)", h), ("Resampling", mode)),
-            ("OK", () => ((int)(w.Value ?? width), (int)(h.Value ?? height), (Resampling)mode.SelectedItem!)),
+        var body = new StackPanel { Spacing = 8, Children = { size, Form(("Resampling", mode)) } };
+        return await Ask<(int, int, Resampling)?>("Resize", body,
+            ("OK", () => (size.Result.Width, size.Result.Height, (Resampling)mode.SelectedItem!)),
             ("Cancel", () => null));
     }
 

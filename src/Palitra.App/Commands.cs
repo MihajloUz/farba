@@ -220,13 +220,34 @@ public sealed partial class MainWindow
 
     private IReadOnlyList<(string What, string Keys)> Shortcuts()
     {
-        static string Name(KeyGesture g) => g.ToString()
-            .Replace("OemPlus", "Plus").Replace("OemMinus", "Minus").Replace("OemOpenBrackets", "[")
-            .Replace("OemCloseBrackets", "]").Replace("OemPipe", "\\").Replace("OemQuestion", "/")
-            .Replace("Oem4", "[").Replace("OemPeriod", ".").Replace("OemComma", ",").Replace("Oem6", "]").Replace("Oem5", "\\");
+        static string Name(KeyGesture g)
+        {
+            var key = g.Key switch
+            {
+                >= K.D0 and <= K.D9 => (g.Key - K.D0).ToString(),
+                >= K.NumPad0 and <= K.NumPad9 => $"Numpad {g.Key - K.NumPad0}",
+                K.Add => "Numpad Plus",
+                K.Subtract => "Numpad Minus",
+                K.OemPlus => "Plus",
+                K.OemMinus => "Minus",
+                K.OemOpenBrackets => "[",
+                K.OemCloseBrackets => "]",
+                K.OemPipe => "\\",
+                K.OemQuestion => "/",
+                K.OemPeriod => ".",
+                K.OemComma => ",",
+                K.Back => "Backspace",
+                K.Return => "Enter",
+                _ => g.Key.ToString(),
+            };
+            var held = new[] { (M.Control, "Ctrl+"), (M.Shift, "Shift+"), (M.Alt, "Alt+") }
+                .Where(h => g.KeyModifiers.HasFlag(h.Item1)).Select(h => h.Item2);
+            return string.Concat(held) + key;
+        }
         var tools = ToolCatalog.All.Select(t => (t.Name, t.Key.ToString()));
         var commands = _commands.Values.Where(c => c.Keys.Length > 0)
-            .Select(c => (c.Title.Replace("_", "").TrimEnd('…'), string.Join(", ", c.Keys.Select(Name).Distinct())));
+            // In its menu this one is called "Replace", which says nothing on its own.
+            .Select(c => (c.Id == "edit.pasteSelection" ? "Paste selection outline" : c.Title.Replace("_", "").TrimEnd('…'), string.Join(", ", c.Keys.Select(Name).Distinct())));
         // These are read straight from the keyboard and mouse, not through commands.
         (string, string)[] held =
         [

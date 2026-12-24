@@ -22,6 +22,14 @@ internal static class Ui
 
     public static Task Run(Action test) =>
         Session.Dispatch(test, TestContext.Current.CancellationToken);
+
+    /// <summary>Waits for an async test to finish, and fails it if it takes too long.</summary>
+    public static Task Run(Func<Task> test, TimeSpan? limit = null) =>
+        Session.Dispatch(async () =>
+        {
+            await test();
+            return true;
+        }, TestContext.Current.CancellationToken).WaitAsync(limit ?? TimeSpan.FromMinutes(2));
 }
 
 internal sealed class Rig
@@ -147,7 +155,12 @@ internal sealed class FakeDialogs : IDialogs
         Task.FromResult(Size is { } s ? (s.Width, s.Height, Resampling.Nearest) : ((int, int, Resampling)?)null);
     public Task<(int Width, int Height, Anchor Anchor, CanvasFill Fill)?> AskCanvas(int width, int height) =>
         Task.FromResult(Size is { } s ? (s.Width, s.Height, Anchor.TopLeft, CanvasFill.White) : ((int, int, Anchor, CanvasFill)?)null);
-    public Task<LayerProperties?> AskLayer(LayerProperties current) => Task.FromResult<LayerProperties?>(null);
+    public List<string> LayersAsked { get; } = [];
+    public Task<LayerProperties?> AskLayer(LayerProperties current)
+    {
+        LayersAsked.Add(current.Name);
+        return Task.FromResult<LayerProperties?>(null);
+    }
     public Task ShowError(string message) { Errors.Add(message); return Task.CompletedTask; }
 }
 
