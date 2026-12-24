@@ -50,6 +50,14 @@ Shot("menu", ThemeVariant.Light, "brush", then: w => Menu(w, 1));
 Shot("menu-dark", ThemeVariant.Dark, "brush", then: w => Menu(w, 4));
 Shot("list", ThemeVariant.Light, "eraser", then: w => w.Run("tools.list"));
 Shot("more", ThemeVariant.Light, "fill", then: w => w.GetVisualDescendants().OfType<ColorsView>().Single().Expanded = true);
+Shot("lasso", ThemeVariant.Dark, "select-ellipse", then: w =>
+{
+    var mask = new Palitra.Core.SelectionMask(w.ActiveDocument.Width, w.ActiveDocument.Height);
+    for (var y = 0; y < mask.Height; y++)
+        for (var x = 0; x < mask.Width; x++)
+            if (Math.Pow((x - 380) / 220.0, 2) + Math.Pow((y - 220) / 160.0, 2) < 1) mask[x, y] = 255;
+    w.ActiveDocument.Select(mask, Palitra.Core.CombineMode.Replace);
+});
 Shot("tile", ThemeVariant.Dark, "brush", 945, 1022);
 Shot("rulers", ThemeVariant.Dark, "gradient", then: w => { w.Run("view.rulers"); w.Run("view.pixelGrid"); });
 Shot("view", ThemeVariant.Light, "brush", then: w => { w.Run("view.rulers"); Menu(w, 2); });

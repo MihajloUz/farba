@@ -64,14 +64,15 @@ internal sealed class LevelsEditor : StackPanel, IOperationEditor
         Children.Add(checks);
 
         foreach (var box in _channels) box.IsCheckedChanged += (_, _) => Show();
-        Watch(_inWhite, (c, v) => c with { InputWhite = (byte)v, InputBlack = (byte)Math.Min(c.InputBlack, (int)v - 1) });
-        Watch(_inBlack, (c, v) => c with { InputBlack = (byte)v, InputWhite = (byte)Math.Max(c.InputWhite, (int)v + 1) });
+        // A number half typed may put white below black. That must not move the other field.
+        Watch(_inWhite, (c, v) => c with { InputWhite = (byte)v });
+        Watch(_inBlack, (c, v) => c with { InputBlack = (byte)v });
         Watch(_outWhite, (c, v) => c with { OutputWhite = (byte)v });
         Watch(_outBlack, (c, v) => c with { OutputBlack = (byte)v });
         Watch(_gamma, (c, v) => c with { Gamma = v });
         _input.Dragged += (handle, v) => Change(c => handle == 0
-            ? c with { InputBlack = (byte)Math.Min(v, c.InputWhite - 1) }
-            : c with { InputWhite = (byte)Math.Max(v, c.InputBlack + 1) });
+            ? c with { InputBlack = (byte)Math.Clamp(v, 0, Math.Max(0, c.InputWhite - 1)) }
+            : c with { InputWhite = (byte)Math.Clamp(v, Math.Min(255, c.InputBlack + 1), 255) });
         _output.Dragged += (handle, v) => Change(c =>
         {
             if (handle == 0) return c with { OutputBlack = (byte)v };

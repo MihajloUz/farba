@@ -99,6 +99,8 @@ internal sealed class CurvesEditor : StackPanel, IOperationEditor
         private readonly CurvesEditor _owner;
         /// <summary>The points apart from the one being dragged.</summary>
         private List<CurvePoint>? _others;
+        /// <summary>The neighbours of the dragged point, which it cannot pass.</summary>
+        private int _low, _high;
 
         public Graph(CurvesEditor owner)
         {
@@ -131,6 +133,11 @@ internal sealed class CurvesEditor : StackPanel, IOperationEditor
                 return;
             }
             if (hit) points.Remove(near);
+            var input = hit ? near.Input : Read(at).Input;
+            // A point straight above or below another takes its place.
+            points.RemoveAll(p => p.Input == input);
+            _low = points.Where(p => p.Input < input).Select(p => p.Input + 1).DefaultIfEmpty(0).Max();
+            _high = points.Where(p => p.Input > input).Select(p => p.Input - 1).DefaultIfEmpty(255).Min();
             _others = points;
             Drag(at);
         }
@@ -138,8 +145,9 @@ internal sealed class CurvesEditor : StackPanel, IOperationEditor
         private void Drag(Point at)
         {
             var point = Read(at);
+            point = point with { Input = (byte)Math.Clamp((int)point.Input, _low, _high) };
             _owner.SetPoints(_owner.Active,
-                [.. _others!.Where(p => p.Input != point.Input).Append(point).OrderBy(p => p.Input)]);
+                [.. _others!.Append(point).OrderBy(p => p.Input)]);
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)

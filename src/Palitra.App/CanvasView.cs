@@ -34,7 +34,17 @@ public sealed class CanvasView : Control
 
     public ITool? Tool { get; set; }
     public CanvasPointer Pointer { get; private set; }
-    public string ToolId { get; set; } = "";
+    public string ToolId
+    {
+        get => _toolId;
+        set
+        {
+            _toolId = value;
+            SelectionShown?.Invoke();
+        }
+    }
+
+    private string _toolId = "";
     public bool SpaceHeld { get; set; }
     public bool PixelGrid { get; set; }
     public bool Stroking => _stroke != MouseButton.None;
@@ -65,6 +75,7 @@ public sealed class CanvasView : Control
         }
         ToolUsed?.Invoke();
         InvalidateVisual();
+        SelectionShown?.Invoke();
     }
 
     public ImageTab? Tab
@@ -80,6 +91,8 @@ public sealed class CanvasView : Control
             }
             _tab = value;
             _tiles.Clear();
+            _selectionEdges = null;
+            SelectionShown?.Invoke();
             if (_tab is null) return;
             _tab.Invalidated += InvalidateVisual;
             _tab.Document.SelectionChanged += SelectionMoved;
@@ -183,6 +196,7 @@ public sealed class CanvasView : Control
     {
         KeepInReach();
         InvalidateVisual();
+        SelectionShown?.Invoke();
         ViewChanged?.Invoke();
     }
 
@@ -267,8 +281,6 @@ public sealed class CanvasView : Control
             }
 
         if (PixelGrid && view.Zoom >= 2) DrawGrid(context, visible);
-        // During a drag the move tools show their own box; the old selection border would trail behind.
-        if (!(Stroking && ToolId.StartsWith("move-", StringComparison.Ordinal))) DrawSelection(context);
         if (Tool?.Overlay is { } overlay) DrawOverlay(context, overlay);
         if (_zoomStart is { } start)
             context.DrawRectangle(null, new Pen(Palette.Brush(this, "Accent"), 1), new Rect(start, _last).Normalize());
@@ -284,37 +296,42 @@ public sealed class CanvasView : Control
     {
         _selectionEdges = null;
         InvalidateVisual();
+        SelectionShown?.Invoke();
     }
 
     // A light line under a dark dashed one reads on any picture.
     private static readonly Pen Under = new(Brushes.White, 1);
     private static readonly Pen Over = new(Brushes.Black, 1, new DashStyle([4, 4], 0));
 
-    private void DrawSelection(DrawingContext context)
-    {
-        var view = _tab!.View;
-        foreach (var edge in SelectionEdges)
-        {
-            var from = view.ToView(new Point(edge.X1, edge.Y1));
-            var to = view.ToView(new Point(edge.X2, edge.Y2));
-            context.DrawLine(Under, from, to);
-            context.DrawLine(Over, from, to);
-        }
-    }
+    /// <summary>During a drag the move tools show their own box; the old selection border would trail behind.</summary>
+    public bool HidesSelection => Stroking && ToolId.StartsWith("move-", StringComparison.Ordinal);
+
+    /// <summary>The selection, or where or how it is shown, changed.</summary>
+    public event Action? SelectionShown;
 
     private void DrawOverlay(DrawingContext context, ToolOverlay overlay) =>
         OverlayArt.Draw(context, OverlayArt.Of(overlay, _tab!.View), Palette.Brush(this, "Accent"), Under, Over);
 
+    private static ImageBrush? _checker;
+
+    /// <summary>Two by two squares, repeated by the brush: thousands of single squares would slow every frame.</summary>
+    private static WriteableBitmap CheckerTile()
+    {
+        var tile = new Surface(16, 16);
+        for (var y = 0; y < 16; y++)
+            for (var x = 0; x < 16; x++)
+                tile[x, y] = (x / 8 + y / 8) % 2 == 0 ? new Bgra(204, 204, 204, 255) : new Bgra(255, 255, 255, 255);
+        return Bitmaps.FromSurface(tile);
+    }
+
     private static void DrawCheckerboard(DrawingContext context, Rect area)
     {
-        const int cell = 8;
-        context.FillRectangle(Brushes.White, area);
-        var shade = new SolidColorBrush(Color.FromRgb(204, 204, 204));
-        using var clip = context.PushClip(area);
-        var row = 0;
-        for (var y = area.Top; y < area.Bottom; y += cell, row++)
-            for (var x = area.Left + row % 2 * cell; x < area.Right; x += cell * 2)
-                context.FillRectangle(shade, new Rect(x, y, cell, cell));
+        _checker ??= new ImageBrush(CheckerTile())
+        {
+            TileMode = TileMode.Tile, Stretch = Stretch.None,
+            DestinationRect = new RelativeRect(0, 0, 16, 16, RelativeUnit.Absolute),
+        };
+        context.FillRectangle(_checker, area);
     }
 
     private void DrawGrid(DrawingContext context, Rect visible)

@@ -191,7 +191,7 @@ public sealed partial class MainWindow : Window
         };
         overlay.ClipToBounds = true;
 
-        return new DockPanel { Children = { top, status, WithRulers(new Grid { Children = { Canvas, overlay } }) } };
+        return new DockPanel { Children = { top, status, WithRulers(new Grid { Children = { Canvas, new SelectionView(Canvas), overlay } }) } };
     }
 
     private MenuItem Item(string id)

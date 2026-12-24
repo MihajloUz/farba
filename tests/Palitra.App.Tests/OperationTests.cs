@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Palitra.App;
@@ -156,5 +157,77 @@ public class OperationTests
     {
         var (hue, _) = ColorWheel.Pick(.5, Math.Sqrt(3) / 2, default, KeyModifiers.None);
         Assert.Equal(60, hue, 6);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_slow_effect_can_be_cancelled_after_ok(bool cancel) => Ui.Run(async () =>
+    {
+        var rig = new Rig();
+        rig.Window.ShowSample(new Document(2400, 1800));
+        var surface = rig.Window.ActiveDocument.Layers[0].Surface;
+        for (var y = 0; y < surface.Height; y++) surface.Row(y).Fill(y % 50 < 25 ? Grey : new Bgra(0, 0, 0, 255));
+        rig.Window.Run("effect.median");
+        Slide(rig.Window.OpenOperation!, 0, 40);
+        Push(rig.Window.OpenOperation!, "OK");
+        await Until(() => rig.Window.SlowOperation is not null);
+        if (cancel) rig.Window.SlowOperation!.Close(false);
+        for (var i = 0; i < 6 && rig.Window.SlowOperation is not null; i++)
+            try { await Until(() => rig.Window.SlowOperation is null); } catch (Xunit.Sdk.XunitException) when (i < 5) { }
+        await Until(() => rig.Window.ActiveDocument.History.Entries.Count == (cancel ? 0 : 1));
+        if (cancel) Assert.Equal(Grey, surface[5, 24]);
+        Assert.Empty(rig.Dialogs.Errors);
+        rig.Drop();
+    });
+
+    [Fact]
+    public Task A_typed_white_point_leaves_the_black_point_alone() => Ui.Run(() =>
+    {
+        var editor = new LevelsEditor(new Histogram());
+        var same = new LevelsChannel(50, 255, 1, 0, 255);
+        editor.Value = new LevelsSettings(new(0, 255, 1, 0, 255), same, same, same);
+        var white = editor.GetLogicalDescendants().OfType<NumericUpDown>().First();
+        foreach (var typed in new[] { 2, 20, 200 }) white.Value = typed;
+        Assert.Equal(new LevelsChannel(50, 200, 1, 0, 255), ((LevelsSettings)editor.Value).Red);
+    });
+
+    [Fact]
+    public Task The_selection_border_moves_only_while_there_is_a_selection() => Ui.Run(() =>
+    {
+        var rig = new Rig();
+        var view = rig.Window.GetVisualDescendants().OfType<SelectionView>().Single();
+        rig.Window.Activate();
+        Assert.False(view.Moving);
+        rig.Window.Run("edit.selectAll");
+        Assert.True(view.Moving);
+        Assert.False(view.Tinted);
+        rig.Window.SelectTool("magic-wand");
+        Assert.True(view.Tinted);
+        rig.Window.Run("edit.deselect");
+        Assert.False(view.Moving);
+        rig.Drop();
+    });
+
+    [Fact]
+    public void Loops_go_around_each_part_of_a_selection_and_its_hole()
+    {
+        // A ring, and a square that touches it only at a corner.
+        var mask = new SelectionMask(12, 12);
+        for (var y = 1; y < 7; y++)
+            for (var x = 1; x < 7; x++)
+                if (x is 1 or 6 || y is 1 or 6) mask[x, y] = 255;
+        for (var y = 7; y < 9; y++)
+            for (var x = 7; x < 9; x++) mask[x, y] = 255;
+        var document = new Document(12, 12);
+        document.Select(mask, CombineMode.Replace);
+
+        var edges = Outline.Of(document.Selection);
+        var loops = Outline.Loops(edges);
+
+        Assert.Equal(edges.Count, loops.Sum(l => l.Count));
+        static int Length((int X, int Y) a, (int X, int Y) b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
+        Assert.Equal(edges.Sum(e => Length((e.X1, e.Y1), (e.X2, e.Y2))),
+            loops.Sum(l => l.Select((p, i) => Length(p, l[(i + 1) % l.Count])).Sum()));
     }
 }

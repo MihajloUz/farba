@@ -100,12 +100,13 @@ public sealed partial class MainWindow
         var start = _lastSettings.GetValueOrDefault(effect.Id, session.Defaults.Values);
         Exception? failure = null;
         OperationWindow? window = null;
+        var latest = Task.CompletedTask;
         // Awaited in the background: the window stays usable, and a newer value replaces a render still running.
         async void Preview(AdjustmentParameters value)
         {
             try
             {
-                await session.UpdateAsync(session.Defaults with { Values = (SliderValues)value });
+                await (latest = session.UpdateAsync(session.Defaults with { Values = (SliderValues)value }));
                 Canvas.InvalidateVisual();
             }
             catch (Exception e)
@@ -118,17 +119,47 @@ public sealed partial class MainWindow
         Preview(start);
         var keep = await Ask(window);
         if (failure is not null) throw failure;
-        if (!keep) return;
-        await Finish(session);
+        if (!keep || !await Settle(session, () => latest)) return;
+        await session.FinishAsync();
         _lastSettings[effect.Id] = window.Value;
         Remember(effect, session.Parameters!);
     }
 
-    private Task<bool> Finish(EffectSession session) => Blocking(async () =>
+    /// <summary>
+    /// Waits for the last render. One that takes a while gets a window with its progress and a
+    /// Cancel button: a slow effect must never be a reason to kill the app. False when cancelled.
+    /// </summary>
+    private async Task<bool> Settle(EffectSession session, Func<Task> latest)
     {
-        await session.FinishAsync();
-        return true;
-    });
+        async Task All()
+        {
+            Task waited;
+            do await (waited = latest());
+            while (waited != latest());
+        }
+        _busy = true;
+        try
+        {
+            var all = All();
+            if (await Task.WhenAny(all, Task.Delay(300)) != all)
+            {
+                var window = SlowOperation = new ProgressWindow(() => session.Progress);
+                var shown = window.ShowDialog<bool?>(this);
+                if (await Task.WhenAny(all, shown) == shown) return false;
+                window.Close(true);
+                await shown;
+            }
+            await all;
+            return true;
+        }
+        finally
+        {
+            (_busy, SlowOperation) = (false, null);
+        }
+    }
+
+    /// <summary>The window of an effect that takes a while, if one is shown.</summary>
+    public ProgressWindow? SlowOperation { get; private set; }
 
     private void Remember(IEffect effect, EffectParameters settings)
     {
@@ -142,12 +173,8 @@ public sealed partial class MainWindow
     {
         if (_lastEffect is not { } last) return;
         using var session = new EffectSession(ActiveDocument, last.Effect, last.Settings.Color);
-        await Blocking(async () =>
-        {
-            await session.UpdateAsync(last.Settings);
-            await session.FinishAsync();
-            return true;
-        });
+        var render = session.UpdateAsync(last.Settings);
+        if (await Settle(session, () => render)) await session.FinishAsync();
     }
 
     /// <summary>Shows the settings. The document has an open edit meanwhile, so the main window takes no input.</summary>
