@@ -50,6 +50,7 @@ Shot("menu", ThemeVariant.Light, "brush", then: w => Menu(w, 1));
 Shot("menu-dark", ThemeVariant.Dark, "brush", then: w => Menu(w, 4));
 Shot("list", ThemeVariant.Light, "eraser", then: w => w.Run("tools.list"));
 Shot("more", ThemeVariant.Light, "fill", then: w => w.GetVisualDescendants().OfType<ColorsView>().Single().Expanded = true);
+Shot("tile", ThemeVariant.Dark, "brush", 945, 1022);
 Shot("rulers", ThemeVariant.Dark, "gradient", then: w => { w.Run("view.rulers"); w.Run("view.pixelGrid"); });
 Shot("view", ThemeVariant.Light, "brush", then: w => { w.Run("view.rulers"); Menu(w, 2); });
 Shot("adjustments", ThemeVariant.Dark, "brush", then: w => Menu(w, 5));

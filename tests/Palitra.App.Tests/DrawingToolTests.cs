@@ -111,11 +111,11 @@ public class DrawingToolTests
     });
 
     [Theory]
-    [InlineData("shapes", "Shape,Style,Width,Dash,Blend,Antialias")]
-    [InlineData("line", "Width,Dash,Curve,Start cap,End cap,Blend,Antialias")]
+    [InlineData("shapes", "Shape,Style,Brush width,Dash style,Blend,Antialias")]
+    [InlineData("line", "Brush width,Style,Dash,End,Curve,Blend,Antialias")]
     [InlineData("gradient", "Shape,Repeat,Channel,Blend")]
-    [InlineData("clone-stamp", "Width,Hardness %,Tip,Smooth path,Pen pressure,Blend,Antialias")]
-    [InlineData("recolor", "Width,Hardness %,Tip,Smooth path,Pen pressure,Tolerance %,Alpha,Sampling,Antialias")]
+    [InlineData("clone-stamp", "Brush size,Hardness,Tip,Smooth path,Pen pressure,Blend,Antialias")]
+    [InlineData("recolor", "Brush size,Hardness,Tip,Smooth path,Pen pressure,Tolerance,Alpha,Sampling,Antialias")]
     public Task Each_tool_shows_only_its_own_settings(string tool, string expected) => Ui.Run(() =>
     {
         Assert.Equal(expected.Split(',').Order(), Settings(Window(tool)).Order());
@@ -125,13 +125,13 @@ public class DrawingToolTests
     public Task Corner_radius_shows_only_for_the_rounded_rectangle() => Ui.Run(() =>
     {
         var window = Window("shapes");
-        Assert.DoesNotContain("Corner radius", Settings(window));
+        Assert.DoesNotContain("Corner size", Settings(window));
 
         window.Context.ShapeKind = ShapeKind.Rectangle;
         Press(window, Key.A);
 
         Assert.Equal(ShapeKind.RoundedRectangle, window.Context.ShapeKind);
-        Assert.Contains("Corner radius", Settings(window));
+        Assert.Contains("Corner size", Settings(window));
     });
 
     private static List<string> Settings(MainWindow window)
@@ -139,12 +139,7 @@ public class DrawingToolTests
         Dispatcher.UIThread.RunJobs();
         return
         [
-            .. window.OptionControls.Select(c => ((Border)c).Child switch
-            {
-                CheckBox box => (string)box.Content!,
-                StackPanel field => ((TextBlock)field.Children[0]).Text!,
-                _ => c.GetType().Name,
-            }),
+            .. window.OptionControls.Select(c => c.Tag).OfType<string>(),
         ];
     }
 

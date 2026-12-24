@@ -59,6 +59,7 @@ public class ShortcutTests
         var rig = new Rig();
         rig.Press(key, modifiers);
         Assert.Equal([command], rig.Ran);
+        rig.Drop();
     });
 
     public static TheoryData<Key, M, string[]> ToolKeys => new()

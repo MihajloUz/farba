@@ -22,7 +22,7 @@ public class LayerDragTests
     private static Point Row(Rig rig, int row)
     {
         var control = rig.Window.LayerRows[row];
-        return control.TranslatePoint(new Point(control.Bounds.Width - 12, control.Bounds.Height / 2), rig.Window)!.Value;
+        return control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), rig.Window)!.Value;
     }
 
     private static void Drag(Rig rig, Point from, Point to)

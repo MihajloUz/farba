@@ -56,6 +56,15 @@ internal sealed class Rig
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Closes the window whatever is open or unsaved in it, so that its pictures leave the memory.</summary>
+    public void Drop()
+    {
+        Window.OpenOperation?.Close(false);
+        Dispatcher.UIThread.RunJobs();
+        Dialogs.Choice = CloseChoice.Discard;
+        Close();
+    }
+
     public void Press(Key key, KeyModifiers modifiers = KeyModifiers.None) =>
         Window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
 }

@@ -29,7 +29,7 @@ public class LiveEditTests
         "scroll.centerTopLeft", "scroll.centerBottomRight",
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
-        "scroll.home", "scroll.end", "tools.list", "tab.menu", "help.shortcuts", "help.about",
+        "scroll.home", "scroll.end", "tools.list", "tab.menu", "help.shortcuts", "help.about", "help.menu",
         "shape.next", "shape.previous", "line.startCap", "line.dash", "line.endCap",
     ];
 
@@ -47,6 +47,7 @@ public class LiveEditTests
             Dispatcher.UIThread.RunJobs();
             string[] expected = Harmless.Contains(id) ? [] : id == "edit.undo" ? ["cancel"] : id == "edit.redo" ? [] : ["finish"];
             if (!expected.SequenceEqual(tool.Events)) wrong.Add($"{id}: {string.Join(',', tool.Events)}");
+            rig.Drop();
         }
         Assert.Empty(wrong);
     });
