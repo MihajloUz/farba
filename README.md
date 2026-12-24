@@ -12,7 +12,7 @@ Farba can't open Paint.NET's `.pdn` files yet. It is built with C# and Avalonia,
 
 ## Run it
 
-There is no installer yet. Install the .NET SDK (the version is in `global.json`), then run this in the project folder:
+There is no installer yet. Install the .NET 10 SDK or newer. With a newer one, also install the .NET 10 runtime. Then run this in the project folder:
 
 ```sh
 dotnet run --project src/Farba.App
