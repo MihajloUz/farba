@@ -14,7 +14,7 @@ public sealed record CurvesSettings(
     IReadOnlyList<CurvePoint> Green,
     IReadOnlyList<CurvePoint> Blue) : AdjustmentParameters;
 
-internal static class Curves
+public static class Curves
 {
     private static readonly CurvePoint[] Straight = [new(0, 0), new(255, 255)];
 
@@ -43,7 +43,7 @@ internal static class Curves
     /// monotone cubic). It is flat beyond the end points. Points may come in any order; of
     /// those with the same input the last counts. No points means no change.
     /// </summary>
-    private static byte[] Table(IReadOnlyList<CurvePoint>? points)
+    public static byte[] Table(IReadOnlyList<CurvePoint>? points)
     {
         var sorted = new SortedDictionary<int, int>();
         foreach (var point in points ?? [])

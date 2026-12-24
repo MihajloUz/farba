@@ -56,7 +56,6 @@ public sealed class ColorsView : Canvas
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             Content = "More >>", CornerRadius = default,
         };
-        _size.Paint(Avalonia.Controls.Primitives.TemplatedControl.BorderBrushProperty, "Accent");
         _size.Click += (_, _) => Expanded = !Expanded;
         Put(_size, 127, 13);
 
@@ -142,11 +141,11 @@ public sealed class ColorsView : Canvas
 
     private static void DrawSwap(DrawingContext context, Glyph glyph)
     {
-        var pen = new Pen(Palette.Brush(glyph, "Accent"), 1.5);
-        context.DrawLine(pen, new Point(3, 4), new Point(10, 4));
-        context.DrawLine(pen, new Point(10, 4), new Point(10, 11));
-        context.DrawGeometry(pen.Brush, null, ColorDraw.Triangle(new Point(0, 4), new Point(5, 0), new Point(5, 8)));
-        context.DrawGeometry(pen.Brush, null, ColorDraw.Triangle(new Point(10, 14), new Point(6, 9), new Point(14, 9)));
+        var pen = new Pen(Brush.Parse("#4C8FCB"), 1.2);
+        context.DrawLine(pen, new Point(3, 3), new Point(9.5, 3));
+        context.DrawLine(pen, new Point(9.5, 3), new Point(9.5, 10));
+        context.DrawGeometry(pen.Brush, null, ColorDraw.Triangle(new Point(1, 3), new Point(4, .5), new Point(4, 5.5)));
+        context.DrawGeometry(pen.Brush, null, ColorDraw.Triangle(new Point(9.5, 12), new Point(7, 9), new Point(12, 9)));
     }
 
     private static void DrawReset(DrawingContext context, Glyph glyph)
@@ -168,10 +167,10 @@ public sealed class ColorsView : Canvas
 
     private static void DrawMenu(DrawingContext context, Glyph glyph)
     {
-        context.FillRectangle(Brushes.Crimson, new Rect(2, 2, 6, 6));
-        context.FillRectangle(Brushes.Gold, new Rect(9, 2, 6, 6));
-        context.FillRectangle(Brushes.SeaGreen, new Rect(2, 9, 6, 6));
-        context.FillRectangle(Brushes.RoyalBlue, new Rect(9, 9, 6, 6));
+        context.DrawRectangle(Brushes.White, new Pen(Palette.Brush(glyph, "Muted"), 1), new Rect(.5, 1.5, 15, 15));
+        string[] cells = ["#D9675C", "#9A56A3", "#6B62B5", "#EB9344", "#F3F3F3", "#5F8FE6", "#F4C649", "#86BC62", "#4B9B84"];
+        for (var i = 0; i < cells.Length; i++)
+            context.FillRectangle(Brush.Parse(cells[i]), new Rect(2 + i % 3 * 4, 3 + i / 3 * 4, 4, 4));
         context.DrawGeometry(Palette.Brush(glyph, "Ink"), null,
             ColorDraw.Triangle(new Point(19, 7), new Point(25, 7), new Point(22, 10)));
     }

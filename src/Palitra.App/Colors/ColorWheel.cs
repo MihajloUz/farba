@@ -7,7 +7,7 @@ using Palitra.Core;
 
 namespace Palitra.App;
 
-/// <summary>Hue around the circle, saturation from the center, always shown at full brightness.</summary>
+/// <summary>Hue clockwise around the circle from red on the right, saturation from the center, always shown at full brightness.</summary>
 public sealed class ColorWheel : Control
 {
     private const int Size = 144;
@@ -40,7 +40,7 @@ public sealed class ColorWheel : Control
     public static (double Hue, double Saturation) Pick(
         double x, double y, HsvColor from, KeyModifiers keys)
     {
-        var hue = (Math.Atan2(-y, x) * 180 / Math.PI + 360) % 360;
+        var hue = (Math.Atan2(y, x) * 180 / Math.PI + 360) % 360;
         var saturation = Math.Min(1, Math.Sqrt(x * x + y * y));
         var ctrl = keys.HasFlag(KeyModifiers.Control);
         var shift = keys.HasFlag(KeyModifiers.Shift);
@@ -80,7 +80,7 @@ public sealed class ColorWheel : Control
         context.DrawImage(_wheel, new Rect(Bounds.Size));
         var angle = _marked.H * Math.PI / 180;
         var at = new Point(Size / 2 + Math.Cos(angle) * _marked.S * Radius,
-            Size / 2 - Math.Sin(angle) * _marked.S * Radius);
+            Size / 2 + Math.Sin(angle) * _marked.S * Radius);
         context.DrawEllipse(null, new Pen(Brushes.White, 1), at, 5, 5);
         context.DrawEllipse(null, new Pen(Brushes.Black, 1), at, 4, 4);
     }
@@ -95,7 +95,7 @@ public sealed class ColorWheel : Control
                 var distance = Math.Sqrt(dx * dx + dy * dy);
                 var alpha = Math.Clamp((1 - distance) * Radius + .5, 0, 1);
                 if (alpha <= 0) continue;
-                var rgb = new HsvColor(1, (Math.Atan2(-dy, dx) * 180 / Math.PI + 360) % 360,
+                var rgb = new HsvColor(1, (Math.Atan2(dy, dx) * 180 / Math.PI + 360) % 360,
                     Math.Min(1, distance), 1).ToRgb();
                 surface[x, y] = new Bgra(rgb.B, rgb.G, rgb.R, (byte)(alpha * 255));
             }

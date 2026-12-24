@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         {
             var button = new ToggleButton
             {
-                Content = Icons.Create(tool.Id), Height = 25, Padding = default, Focusable = false,
+                Content = Icons.Create(tool.Id == "shapes" ? "shapes-wide" : tool.Id), Height = 25, Padding = default, Focusable = false,
                 // The last one stands alone in the middle.
                 Width = tool.Id == "shapes" ? 48 : 24, IsEnabled = IsToolAvailable(tool.Id),
             };
@@ -51,7 +51,7 @@ public sealed partial class MainWindow
     {
         (string Word, string Icon)[] icons =
         [
-            ("new image", "new"), ("opened", "open"), ("clone", "clone-stamp"), ("recolor", "recolor"),
+            ("new image", "new"), ("open image", "open"), ("clone", "clone-stamp"), ("recolor", "recolor"),
             ("magic", "magic-wand"), ("lasso", "select-lasso"), ("ellipse select", "select-ellipse"),
             ("move selection", "move-selection"), ("move layer", "up"), ("move", "move-pixels"), ("merge", "merge"),
             ("flatten", "merge"), ("duplicate", "duplicate"), ("add layer", "add"), ("delete layer", "delete"),
@@ -89,7 +89,7 @@ public sealed partial class MainWindow
         for (var i = -1; i < entries.Count; i++)
         {
             var target = i + 1;
-            var name = i < 0 ? (ActiveTab.Path is null ? "New image" : "Opened image") : entries[i].Name;
+            var name = i < 0 ? (ActiveTab.Path is null ? "New Image" : "Open Image") : TitleCase(entries[i].Name);
             var row = new Button
             {
                 Content = new StackPanel

@@ -73,7 +73,7 @@ public sealed partial class MainWindow : Window
         BuildCommands();
         Content = Layout();
 
-        Canvas.PointerAt += p => _position.Text = p is { } at ? $"{Math.Floor(at.X)}, {Math.Floor(at.Y)}" : "";
+        Canvas.PointerAt += p => _position.Text = p is { } at ? $"{Unit.Show(at.X)}, {Unit.Show(at.Y)}" : "";
         Canvas.ViewChanged += RefreshZoom;
         Canvas.ViewChanged += FadePanels;
         Context.SettingsChanged += Canvas.InvalidateVisual;
@@ -191,14 +191,16 @@ public sealed partial class MainWindow : Window
         };
         overlay.ClipToBounds = true;
 
-        return new DockPanel { Children = { top, status, new Grid { Children = { Canvas, overlay } } } };
+        return new DockPanel { Children = { top, status, WithRulers(new Grid { Children = { Canvas, overlay } }) } };
     }
 
     private MenuItem Item(string id)
     {
         var command = _commands[id];
         var item = new MenuItem { Header = MenuTitle(command), InputGesture = command.Keys.FirstOrDefault() };
-        if (MenuIcons.TryGetValue(id, out var icon)) item.Icon = Icons.Create(icon);
+        if (id.StartsWith("adjust.", StringComparison.Ordinal) || id.StartsWith("effect.", StringComparison.Ordinal) && id != "effect.repeat")
+            item.Icon = Icons.Create(id);
+        else if (MenuIcons.TryGetValue(id, out var icon)) item.Icon = Marked(id, icon);
         item.Click += (_, _) => Run(id);
         if (id == "edit.redo") _redoControls.Add(item);
         return item;
@@ -213,7 +215,7 @@ public sealed partial class MainWindow : Window
 
     private Control MenuRow()
     {
-        var file = Submenu("_File", "file.new", "file.open", "-", "file.save", "file.saveAs", "file.saveAll", "-",
+        var file = Submenu("_File", "file.new", "file.open", "-", "file.save", "file.saveAs", "file.saveAll", "-", "file.print", "-",
             "file.close", "file.exit");
         file.Items.Insert(2, _recentMenu);
         RefreshRecent();
@@ -224,10 +226,10 @@ public sealed partial class MainWindow : Window
             Submenu("Paste Selection", "edit.pasteSelection", "edit.pasteSelection.add",
                 "edit.pasteSelection.subtract", "edit.pasteSelection.intersect", "edit.pasteSelection.xor"));
         var view = Submenu("_View", "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection",
-            "view.actualSize", "-", "view.pixelGrid");
+            "view.actualSize", "-", "view.pixelGrid", "view.rulers", "-", "view.pixels", "view.inches", "view.centimeters");
         return new Menu
         {
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0), Background = Brushes.Transparent,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(1, 0), Background = Brushes.Transparent,
             Items =
             {
                 file,
@@ -240,6 +242,8 @@ public sealed partial class MainWindow : Window
                     "layers.visibility", "layers.import", "-", "layers.flipHorizontal", "layers.flipVertical",
                     "layers.rotate180", "-", "layers.goTop", "layers.goAbove", "layers.goBelow", "layers.goBottom",
                     "-", "layers.properties"),
+                AdjustmentsMenu(),
+                EffectsMenu(),
             },
         };
     }
@@ -269,9 +273,10 @@ public sealed partial class MainWindow : Window
         });
         return OptionsBar = new Border
         {
+            BorderThickness = new Thickness(0, 0, 0, 1),
             MinHeight = 28, Padding = new Thickness(8, 0, 4, 1), HorizontalAlignment = HorizontalAlignment.Stretch,
             Child = new DockPanel { Children = { picker, _optionsArea } },
-        };
+        }.Paint(Border.BorderBrushProperty, "FrameLine");
     }
 
     private static double FromSlider(double t) =>
@@ -577,7 +582,8 @@ public sealed partial class MainWindow : Window
         if (_gridToggle is not null) _gridToggle.IsChecked = Canvas.PixelGrid;
         FinishButton.IsEnabled = Canvas.Tool?.HasLiveEdit == true;
         ShowAngle();
-        _size.Text = $"{ActiveDocument.Width} × {ActiveDocument.Height}";
+        _size.Text = $"{Unit.Show(ActiveDocument.Width)} × {Unit.Show(ActiveDocument.Height)}";
+        ShowMarks();
         Title = _title.Text = $"{(ActiveTab.IsDirty ? "*" : "")}{ActiveTab.Name} - {AppInfo.Name} {AppInfo.Version}";
         Canvas.InvalidateVisual();
     }

@@ -32,7 +32,9 @@ public static class Icons
 
     public static Control Create(string name, double size = 16)
     {
-        var canvas = new Canvas { Width = 16, Height = 16 };
+        // The Shapes button of the Tools window is twice as wide as the others.
+        var wide = name == "shapes-wide";
+        var canvas = new Canvas { Width = wide ? 32 : 16, Height = 16 };
         foreach (var part in Load(name))
         {
             var path = new Path { Data = part.Data, StrokeThickness = part.Width, StrokeJoin = PenLineJoin.Round };
@@ -41,7 +43,7 @@ public static class Icons
             Color(path, Shape.StrokeProperty, part.Stroke);
             canvas.Children.Add(path);
         }
-        return new Viewbox { Width = size, Height = size, Child = canvas };
+        return new Viewbox { Width = wide ? size * 2 : size, Height = size, Child = canvas };
     }
 
     private static void Color(Path path, AvaloniaProperty property, string color)

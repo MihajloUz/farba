@@ -9,7 +9,7 @@ public sealed record LevelsChannel(
 public sealed record LevelsSettings(
     LevelsChannel Rgb, LevelsChannel Red, LevelsChannel Green, LevelsChannel Blue) : AdjustmentParameters;
 
-internal static class Levels
+public static class Levels
 {
     private static readonly LevelsChannel Unchanged = new(0, 255, 1, 0, 255);
 
@@ -30,7 +30,7 @@ internal static class Levels
     /// White is kept at least one step above black, and gamma between 0.1 and 10. Output
     /// points may be reversed, which inverts.
     /// </summary>
-    private static byte[] Table(LevelsChannel c)
+    public static byte[] Table(LevelsChannel c)
     {
         int black = Math.Min((int)c.InputBlack, 254);
         int white = Math.Max((int)c.InputWhite, black + 1);

@@ -118,6 +118,8 @@ internal sealed class FakeDialogs : IDialogs
         if (note is not null) Notes.Add(note);
         return Task.FromResult(Choices.Count > 0 ? Choices.Dequeue() : Choice);
     }
+    public bool PrintAnswer { get; set; }
+    public Task<bool> AskPrint(string name) => Task.FromResult(PrintAnswer);
     public GrowChoice Grow { get; set; } = GrowChoice.Keep;
     public int GrowPrompts { get; private set; }
     public Task<GrowChoice> AskGrow(int width, int height) { GrowPrompts++; return Task.FromResult(Grow); }

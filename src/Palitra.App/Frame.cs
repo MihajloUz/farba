@@ -66,8 +66,7 @@ public sealed partial class MainWindow
         {
             RowDefinitions = new RowDefinitions($"{(OwnTitle ? 30 : 0)},28,27"),
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-            Background = Brushes.Transparent,
-        };
+        }.Paint(Panel.BackgroundProperty, "TitleBar");
         void Put(Control control, int row, int column, int rows = 1)
         {
             Grid.SetRow(control, row);
@@ -76,7 +75,17 @@ public sealed partial class MainWindow
             grid.Children.Add(control);
         }
 
-        var menu = MenuRow();
+        // The menus sit on a tab that is open towards the tool bar; its line runs on to the right edge.
+        Border Plain(string color) => new Border().Paint(Border.BackgroundProperty, color);
+        var below = Plain("Chrome");
+        Grid.SetColumnSpan(below, 3);
+        Put(below, 2, 0);
+        var line = Plain("FrameLine");
+        (line.Height, line.VerticalAlignment) = (1, VerticalAlignment.Bottom);
+        Grid.SetColumnSpan(line, 3);
+        Put(line, 1, 0);
+        var menu = new Border { Child = MenuRow(), BorderThickness = new Thickness(1, 1, 1, 0), Margin = new Thickness(3, 0, 0, 0) }
+            .Paint(Border.BackgroundProperty, "Chrome").Paint(Border.BorderBrushProperty, "FrameLine");
         Put(menu, 1, 0);
         Put(ToolRow(), 2, 0);
         Put(ImageList(), OwnTitle ? 0 : 1, 1, OwnTitle ? 3 : 2);
@@ -174,7 +183,7 @@ public sealed partial class MainWindow
             { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0), VerticalAlignment = VerticalAlignment.Center };
         (string Icon, string Command)[] buttons =
         [
-            ("new", "file.new"), ("open", "file.open"), ("save", "file.save"), ("", ""),
+            ("new", "file.new"), ("open", "file.open"), ("save", "file.save"), ("", ""), ("print", "file.print"), ("", ""),
             ("cut", "edit.cut"), ("copy", "edit.copy"), ("paste", "edit.paste"), ("crop", "image.crop"),
             ("deselect", "edit.deselect"), ("", ""), ("undo", "edit.undo"), ("redo", "edit.redo"), ("", ""),
         ];
@@ -195,7 +204,106 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_gridToggle, Tip("view.pixelGrid"));
         _gridToggle.Click += (_, _) => Run("view.pixelGrid");
         row.Children.Add(_gridToggle);
+        _rulerToggle = new ToggleButton { Content = Icons.Create("rulers"), Focusable = false };
+        ToolTip.SetTip(_rulerToggle, Tip("view.rulers"));
+        _rulerToggle.Click += (_, _) => Run("view.rulers");
+        row.Children.Add(_rulerToggle);
         return row;
+    }
+
+    private ToggleButton? _rulerToggle;
+    private Ruler _across = null!, _down = null!;
+    private Control _rulerCorner = null!;
+    private Unit _unit;
+
+    private Control WithRulers(Control canvas)
+    {
+        (_across, _down) = (new Ruler(Canvas, upright: false), new Ruler(Canvas, upright: true));
+        _rulerCorner = new Border().Paint(Border.BackgroundProperty, "Chrome");
+        Grid.SetColumn(_across, 1);
+        Grid.SetRow(_down, 1);
+        Grid.SetColumn(canvas, 1);
+        Grid.SetRow(canvas, 1);
+        RulersShown = false;
+        return new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"), ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            Children = { _rulerCorner, _across, _down, canvas },
+        };
+    }
+
+    public bool RulersShown
+    {
+        get => _across.IsVisible;
+        set => _across.IsVisible = _down.IsVisible = _rulerCorner.IsVisible = value;
+    }
+
+    /// <summary>What the rulers and the status bar measure in.</summary>
+    public Unit Unit
+    {
+        get => _unit;
+        set
+        {
+            _across.Unit = _down.Unit = _unit = value;
+            _unitText.Text = value.Short();
+            _position.Text = "";
+        }
+    }
+
+    /// <summary>Menu icons with a frame around them while their setting is on.</summary>
+    private readonly List<(string Command, Border Frame)> _marks = [];
+
+    private Control Marked(string id, string icon)
+    {
+        if (id is not ("view.pixelGrid" or "view.rulers" or "view.pixels" or "view.inches" or "view.centimeters")) return Icons.Create(icon);
+        var frame = new Border { Child = Icons.Create(icon), BorderThickness = new Thickness(1), Margin = new Thickness(-1) };
+        _marks.Add((id, frame));
+        return frame;
+    }
+
+    private void ShowMarks()
+    {
+        foreach (var (id, frame) in _marks)
+        {
+            var on = id switch
+            {
+                "view.pixelGrid" => Canvas.PixelGrid,
+                "view.rulers" => RulersShown,
+                "view.pixels" => Unit == Unit.Pixels,
+                "view.inches" => Unit == Unit.Inches,
+                _ => Unit == Unit.Centimeters,
+            };
+            frame.Background = on ? Palette.Brush(this, "Selected") : null;
+            frame.BorderBrush = on ? Palette.Brush(this, "SelectedLine") : null;
+            // A unit has no picture of its own, only the tick.
+            frame.Child!.IsVisible = on || id is "view.pixelGrid" or "view.rulers";
+        }
+        if (_rulerToggle is not null) _rulerToggle.IsChecked = RulersShown;
+    }
+
+    private readonly TextBlock _unitText = new() { Text = "px", VerticalAlignment = VerticalAlignment.Center };
+
+    private Button UnitButton()
+    {
+        var button = new Button
+        {
+            Classes = { "flat" }, Focusable = false, Margin = new Thickness(4, 0, 6, 0),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 9,
+                Children =
+                {
+                    _unitText,
+                    new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M0,3L3,0L6,3Z"), VerticalAlignment = VerticalAlignment.Center }
+                        .Paint(Avalonia.Controls.Shapes.Shape.FillProperty, "Ink"),
+                },
+            },
+        };
+        ToolTip.SetTip(button, "Units");
+        var menu = new MenuFlyout { Placement = PlacementMode.Top };
+        foreach (var id in new[] { "view.pixels", "view.inches", "view.centimeters" }) menu.Items.Add(Item(id));
+        button.Flyout = menu;
+        return button;
     }
 
     private string Tip(string id)
@@ -304,14 +412,12 @@ public sealed partial class MainWindow
         _angle.Margin = new Thickness(0, 0, 16, 0);
         _size.MinWidth = 94;
         _position.MinWidth = 86;
-        var unit = Status();
-        (unit.Text, unit.Margin) = ("px", new Thickness(4, 0, 8, 0));
         var right = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Children =
             {
-                _angle, With("size", _size), With("position", _position), unit, _zoomBox,
+                _angle, With("size", _size), With("position", _position), UnitButton(), _zoomBox,
                 Icons.Button("fit", Tip("view.zoomWindow"), () => Run("view.zoomWindow")),
                 Icons.Button("zoom-out", Tip("view.zoomOut"), () => Run("view.zoomOut")), _zoomSlider,
                 Icons.Button("zoom-in", Tip("view.zoomIn"), () => Run("view.zoomIn")),
@@ -332,7 +438,9 @@ public sealed partial class MainWindow
         ["edit.undo"] = "undo", ["edit.redo"] = "redo", ["edit.cut"] = "cut", ["edit.copy"] = "copy",
         ["edit.paste"] = "paste", ["edit.erase"] = "eraser", ["edit.fill"] = "fill", ["edit.selectAll"] = "select-rectangle",
         ["edit.deselect"] = "deselect", ["view.zoomIn"] = "zoom-in", ["view.zoomOut"] = "zoom-out",
-        ["view.zoomWindow"] = "fit", ["view.pixelGrid"] = "grid", ["image.crop"] = "crop", ["image.flatten"] = "merge",
+        ["view.zoomWindow"] = "fit", ["view.zoomSelection"] = "zoom-selection", ["view.actualSize"] = "actual-size",
+        ["view.pixelGrid"] = "grid", ["view.rulers"] = "rulers", ["view.pixels"] = "check", ["view.inches"] = "check",
+        ["view.centimeters"] = "check", ["file.print"] = "print", ["image.crop"] = "crop", ["image.flatten"] = "merge",
         ["layers.add"] = "add", ["layers.delete"] = "delete", ["layers.duplicate"] = "duplicate", ["layers.merge"] = "merge",
         ["layers.import"] = "open", ["layers.properties"] = "properties", ["help.shortcuts"] = "help",
     };
@@ -351,9 +459,14 @@ public sealed partial class MainWindow
     /// <summary>Menus write each word with a capital, the way Windows programs do.</summary>
     private static string MenuTitle(Command command)
     {
-        if (MenuNames.TryGetValue(command.Id, out var name)) return name;
-        var words = command.Title.Replace("…", "...").Split(' ').Select(word =>
+        return MenuNames.TryGetValue(command.Id, out var name) ? name : TitleCase(command.Title);
+    }
+
+    private static string TitleCase(string text)
+    {
+        var words = text.Replace("…", "...").Split(' ').Select(word =>
         {
+            if (word is "and" or "to" or "from") return word;
             var at = word.StartsWith('_') ? 1 : 0;
             return word.Length > at ? word[..at] + char.ToUpperInvariant(word[at]) + word[(at + 1)..] : word;
         });

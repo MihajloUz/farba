@@ -23,6 +23,7 @@ public class LiveEditTests
     [
         "edit.copySelection", "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
         "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
+        "view.rulers", "view.pixels", "view.inches", "view.centimeters",
         "view.themeSystem", "view.themeLight", "view.themeDark",
         "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",
         "scroll.centerTopLeft", "scroll.centerBottomRight",

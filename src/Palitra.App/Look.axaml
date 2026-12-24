@@ -225,6 +225,53 @@
         </Style>
       </ControlTheme>
 
+      <!-- Number fields have two small arrows, one above the other. -->
+      <ControlTheme x:Key="SpinArrow" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource Push}" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource PushLine}" BorderThickness="1">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+          <Setter Property="Background" Value="{DynamicResource Hover}" />
+        </Style>
+        <Style Selector="^:pressed">
+          <Setter Property="Background" Value="{DynamicResource Selected}" />
+        </Style>
+        <Style Selector="^:disabled">
+          <Setter Property="Opacity" Value="0.5" />
+        </Style>
+      </ControlTheme>
+      <ControlTheme x:Key="{x:Type ButtonSpinner}" TargetType="ButtonSpinner">
+        <Setter Property="Background" Value="{DynamicResource Field}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldLine}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}">
+              <Grid ColumnDefinitions="*,17">
+                <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                                  VerticalContentAlignment="Center" />
+                <Grid Name="PART_SpinnerPanel" Grid.Column="1" RowDefinitions="*,*" IsVisible="{TemplateBinding ShowButtonSpinner}">
+                  <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource SpinArrow}" Grid.Row="0">
+                    <Path Data="M0,3L3,0L6,3Z" Fill="{DynamicResource Ink}" />
+                  </RepeatButton>
+                  <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource SpinArrow}" Grid.Row="1">
+                    <Path Data="M0,0L3,3L6,0Z" Fill="{DynamicResource Ink}" />
+                  </RepeatButton>
+                </Grid>
+              </Grid>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
       <ControlTheme x:Key="SliderRun" TargetType="RepeatButton">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
@@ -276,6 +323,13 @@
   <Style Selector="MenuItem">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="MinHeight" Value="22" />
+  </Style>
+  <Style Selector="MenuItem /template/ Path#PART_ChevronPath">
+    <Setter Property="Data" Value="M0,0L4,4L0,8Z" />
+    <Setter Property="Fill" Value="{DynamicResource Ink}" />
+    <Setter Property="Stretch" Value="None" />
+    <Setter Property="Width" Value="5" />
+    <Setter Property="Height" Value="9" />
   </Style>
   <Style Selector="Menu">
     <Setter Property="Height" Value="26" />

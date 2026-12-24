@@ -46,6 +46,7 @@ public sealed partial class MainWindow
         "edit.copySelection",
         "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
         "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
+        "view.rulers", "view.pixels", "view.inches", "view.centimeters",
         "view.themeSystem", "view.themeLight", "view.themeDark",
         "scroll.home", "scroll.end", "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",
         "scroll.centerTopLeft", "scroll.centerBottomRight",
@@ -82,6 +83,8 @@ public sealed partial class MainWindow
         Edit("file.close", "_Close image", () => CloseTab(ActiveTab), G(K.W, C), G(K.F4, C));
         Edit("file.exit", "E_xit", () => { Close(); return Task.CompletedTask; });
 
+        BuildOperationCommands();
+
         Edit("edit.undo", "_Undo", () => History(undo: true), G(K.Z, C));
         Edit("edit.redo", "_Redo", () => History(undo: false), G(K.Y, C));
         Edit("edit.cut", "Cu_t", Cut, G(K.X, C), G(K.Delete, S));
@@ -111,6 +114,10 @@ public sealed partial class MainWindow
         Look("view.zoomSelection", "Zoom to _selection", ZoomToSelection, G(K.B, C | S));
         Look("view.actualSize", "_Actual size", () => Canvas.ZoomTo(1), G(K.D0, C), G(K.NumPad0, C));
         Look("view.pixelGrid", "Pixel _grid", () => { Canvas.PixelGrid = !Canvas.PixelGrid; Canvas.InvalidateVisual(); });
+        Look("view.rulers", "_Rulers", () => RulersShown = !RulersShown);
+        Look("view.pixels", "_Pixels", () => Unit = Unit.Pixels);
+        Look("view.inches", "_Inches", () => Unit = Unit.Inches);
+        Look("view.centimeters", "_Centimeters", () => Unit = Unit.Centimeters);
         Look("view.themeSystem", "Follow the system", () => SetTheme(ThemeVariant.Default));
         Look("view.themeLight", "Light", () => SetTheme(ThemeVariant.Light));
         Look("view.themeDark", "Dark", () => SetTheme(ThemeVariant.Dark));

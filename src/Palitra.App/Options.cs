@@ -172,7 +172,7 @@ internal static class ToolOptions
     }
 
     public static Control Bar() => new Border { Width = 1, Height = 17, Margin = new Thickness(5, 0) }
-        .Paint(Border.BackgroundProperty, "Line");
+        .Paint(Border.BackgroundProperty, "Divider");
 
     private static Control Labeled(string label, params Control[] fields)
     {

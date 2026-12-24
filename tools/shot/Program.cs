@@ -1,5 +1,5 @@
 // Draws the Palitra window to PNG files without showing anything on the screen.
-// Usage: shot <output folder> [picture]
+// Usage: shot <output folder> [picture] [names of the pictures to draw, all without any]
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -16,6 +16,7 @@ AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOp
 
 void Shot(string name, ThemeVariant theme, string tool, int width = 1202, int height = 867, Action<MainWindow>? then = null)
 {
+    if (args.Length > 2 && !args[2..].Contains(name)) return;
     Application.Current!.RequestedThemeVariant = theme;
     MainWindow window = null!;
     window = new MainWindow(new Engine(), new Dialogs(() => window), new SystemClipboard(() => window.Clipboard))
@@ -26,6 +27,12 @@ void Shot(string name, ThemeVariant theme, string tool, int width = 1202, int he
     window.SelectTool(tool);
     then?.Invoke(window);
     for (var i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    if (window.OpenOperation is { } dialog)
+    {
+        for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(20); }
+        using var inside = dialog.CaptureRenderedFrame();
+        inside?.Save(Path.Combine(folder, name + "-dialog.png"), new PngBitmapEncoderOptions());
+    }
     using var frame = window.CaptureRenderedFrame();
     frame?.Save(Path.Combine(folder, name + ".png"), new PngBitmapEncoderOptions());
 }
@@ -43,6 +50,15 @@ Shot("menu", ThemeVariant.Light, "brush", then: w => Menu(w, 1));
 Shot("menu-dark", ThemeVariant.Dark, "brush", then: w => Menu(w, 4));
 Shot("list", ThemeVariant.Light, "eraser", then: w => w.Run("tools.list"));
 Shot("more", ThemeVariant.Light, "fill", then: w => w.GetVisualDescendants().OfType<ColorsView>().Single().Expanded = true);
+Shot("rulers", ThemeVariant.Dark, "gradient", then: w => { w.Run("view.rulers"); w.Run("view.pixelGrid"); });
+Shot("view", ThemeVariant.Light, "brush", then: w => { w.Run("view.rulers"); Menu(w, 2); });
+Shot("adjustments", ThemeVariant.Dark, "brush", then: w => Menu(w, 5));
+Shot("effects", ThemeVariant.Light, "brush", then: w => Menu(w, 6));
+Shot("curves", ThemeVariant.Dark, "brush", then: w => w.Run("adjust.curves"));
+Shot("levels", ThemeVariant.Light, "brush", then: w => w.Run("adjust.levels"));
+Shot("hue", ThemeVariant.Dark, "brush", then: w => w.Run("adjust.hue-saturation"));
+Shot("pixelate", ThemeVariant.Light, "brush", then: w => w.Run("effect.pixelate"));
+Shot("noise", ThemeVariant.Dark, "brush", then: w => w.Run("effect.add-noise"));
 Console.WriteLine("done");
 
 static void Menu(MainWindow window, int index)

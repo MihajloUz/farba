@@ -16,7 +16,6 @@ public static class ColorPalette
 
     public static Bgra[] Default()
     {
-        double[] hues = [0, 25, 48, 62, 90, 120, 150, 170, 190, 215, 245, 265, 290, 330];
         // Saturation, value and opacity of each row: pure, deep, soft, muted, then see-through.
         (double S, double V, byte A)[] rows =
             [(1, 1, 255), (1, .5, 255), (.5, 1, 255), (.5, .5, 255), (1, 1, 128), (1, .5, 128)];
@@ -33,9 +32,9 @@ public static class ColorPalette
                 colors[row * Columns + column] = new Bgra(level, level, level, a);
             }
             var (s, v, alpha) = rows[row];
-            for (var i = 0; i < hues.Length; i++)
+            for (var i = 0; i < Columns - 2; i++)
             {
-                var rgb = new HsvColor(1, hues[i], s, v).ToRgb();
+                var rgb = new HsvColor(1, i * 360.0 / (Columns - 2), s, v).ToRgb();
                 colors[row * Columns + 2 + i] = new Bgra(rgb.B, rgb.G, rgb.R, alpha);
             }
         }

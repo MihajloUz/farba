@@ -222,14 +222,11 @@ internal sealed class PaletteStrip : Control
 
     public override void Render(DrawingContext context)
     {
-        var edge = new Pen(Palette.Brush(this, "Line"), 1);
         for (var i = 0; i < _rows * ColorPalette.Columns; i++)
         {
             var cell = new Rect(i % ColorPalette.Columns * Cell, i / ColorPalette.Columns * Cell, Cell, Cell);
-            var inside = cell.Deflate(1);
-            if (Colors[i].A < 255) ColorDraw.Checker(context, inside, 5);
-            context.FillRectangle(new SolidColorBrush(ColorDraw.Of(Colors[i])), inside);
-            context.DrawRectangle(null, edge, cell.Deflate(.5));
+            if (Colors[i].A < 255) ColorDraw.Checker(context, cell, 6);
+            context.FillRectangle(new SolidColorBrush(ColorDraw.Of(Colors[i])), cell);
         }
     }
 }
