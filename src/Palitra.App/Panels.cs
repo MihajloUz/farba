@@ -13,11 +13,6 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, ToggleButton> _toolButtons = [];
     private readonly StackPanel _historyList = new();
     private readonly StackPanel _layerList = new() { Spacing = 2 };
-    private readonly Button[] _swatches = new Button[2];
-    private readonly Slider[] _channels = new Slider[4];
-    private readonly TextBox _hex = new() { MaxLength = 7, FontSize = 12 };
-    private bool _syncingColor;
-    private bool _secondaryActive;
 
     private Control ToolsBody()
     {
@@ -227,95 +222,16 @@ public sealed partial class MainWindow
         return Bitmaps.FromSurface(small);
     }
 
-    private Bgra ColorOf(bool secondary) => secondary ? Context.Secondary : Context.Primary;
-
-    private void SetColor(bool secondary, Bgra color)
-    {
-        if (secondary) Context.Secondary = color;
-        else Context.Primary = color;
-    }
+    private ColorsView? _colors;
 
     private Control ColorsBody()
     {
-        var wheel = new ColorWheel();
-        wheel.Current = other => ColorOf(_secondaryActive != other);
-        wheel.Picked += (color, other) => SetColor(_secondaryActive != other, color);
-
-        for (var i = 0; i < 2; i++)
-        {
-            var secondary = i == 1;
-            var swatch = new Button
-            {
-                Width = 34, Height = 34, Focusable = false, BorderThickness = new Thickness(2),
-            };
-            ToolTip.SetTip(swatch, secondary ? "Secondary color" : "Primary color");
-            swatch.Click += (_, _) => { _secondaryActive = secondary; RefreshColors(); };
-            _swatches[i] = swatch;
-        }
-        var reset = new Button { Content = "Reset", FontSize = 11, Focusable = false };
-        reset.Click += (_, _) =>
-        {
-            Context.Primary = new Bgra(0, 0, 0, 255);
-            Context.Secondary = new Bgra(255, 255, 255, 255);
-        };
-        var slots = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 6,
-            Children = { _swatches[0], _swatches[1], Icons.Button("swap", "Swap colors (X)", SwapColors, 14), reset },
-        };
-
-        var more = new StackPanel();
-        string[] names = ["R", "G", "B", "A"];
-        for (var i = 0; i < 4; i++)
-        {
-            var slider = new Slider { Minimum = 0, Maximum = 255, Width = 150 };
-            slider.ValueChanged += (_, _) =>
-            {
-                if (_syncingColor) return;
-                byte V(int n) => (byte)Math.Round(_channels[n].Value);
-                SetColor(_secondaryActive, new Bgra(V(2), V(1), V(0), V(3)));
-            };
-            _channels[i] = slider;
-            more.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Height = 30, Spacing = 4,
-                Children = { new TextBlock { Text = names[i], Width = 12, FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, slider },
-            });
-        }
-        _hex.TextChanged += (_, _) =>
-        {
-            if (_syncingColor || !Color.TryParse("#" + _hex.Text?.TrimStart('#'), out var c)) return;
-            if (_hex.Text!.TrimStart('#').Length == 6)
-                SetColor(_secondaryActive, new Bgra(c.B, c.G, c.R, ColorOf(_secondaryActive).A));
-        };
-        more.Children.Add(_hex);
-
-        Context.ColorsChanged += RefreshColors;
-        return new StackPanel
-        {
-            Width = 190, Spacing = 6,
-            Children = { slots, wheel, new Expander { Header = "More", Content = more, Focusable = false } },
-        };
+        _colors = new ColorsView(Context);
+        _colors.Failed += message => Guard(() => _dialogs.ShowError(message));
+        return _colors;
     }
 
     private void SwapColors() => (Context.Primary, Context.Secondary) = (Context.Secondary, Context.Primary);
 
-    private void RefreshColors()
-    {
-        _syncingColor = true;
-        for (var i = 0; i < 2; i++)
-        {
-            var c = ColorOf(i == 1);
-            var fill = new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
-            _swatches[i].Background = fill;
-            _swatches[i].Resources["ButtonBackgroundPointerOver"] = fill;
-            _swatches[i].Paint(TemplatedControl.BorderBrushProperty, (i == 1) == _secondaryActive ? "Accent" : "Line");
-        }
-        var active = ColorOf(_secondaryActive);
-        byte[] values = [active.R, active.G, active.B, active.A];
-        for (var i = 0; i < 4; i++) _channels[i].Value = values[i];
-        var hex = $"{active.R:X2}{active.G:X2}{active.B:X2}";
-        if (!_hex.IsFocused) _hex.Text = hex;
-        _syncingColor = false;
-    }
+    private void RefreshColors() => _colors?.Refresh();
 }

@@ -155,7 +155,7 @@ public sealed partial class MainWindow
 
         Look("colors.swap", "Swap colors", SwapColors, G(K.X));
         Look("colors.switch", "Switch active color",
-            () => { _secondaryActive = !_secondaryActive; RefreshColors(); }, G(K.C));
+            () => _colors?.SwitchActive(), G(K.C));
         Look("brush.smaller", "Narrower brush", () => Widen(-1), G(K.OemOpenBrackets));
         Look("brush.larger", "Wider brush", () => Widen(1), G(K.OemCloseBrackets));
         Look("brush.smaller5", "Narrower brush by 5", () => Widen(-5), G(K.OemOpenBrackets, C));
