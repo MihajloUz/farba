@@ -115,8 +115,14 @@ public class ShortcutListTests
         Dispatcher.UIThread.RunJobs();
         var list = rig.Dialogs.Listed!;
         Assert.Contains(("Undo", "Ctrl+Z"), list);
-        Assert.Contains(("Brush", "B"), list);
+        Assert.Contains(("Paintbrush", "B"), list);
         Assert.Contains(list, row => row.What == "Save" && row.Keys == "Ctrl+S");
         Assert.DoesNotContain(list, row => row.What.Contains('_') || row.Keys.Contains("Oem") || row.Keys.Length == 0);
+        Assert.Contains(("Paste selection outline", "Ctrl+Shift+Alt+V"), list);
+        Assert.Contains(("Fill selection", "Backspace"), list);
+        Assert.Contains(("Image 1", "Ctrl+1, Alt+1"), list);
+        Assert.Contains(("Deselect", "Ctrl+D, Enter"), list);
+        Assert.Contains(("Actual size", "Ctrl+0, Ctrl+Numpad 0"), list);
+        Assert.Contains(("Zoom in", "Ctrl+Plus, Ctrl+Numpad Plus"), list);
     });
 }

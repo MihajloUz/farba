@@ -94,6 +94,101 @@ sealed class ImageFormatException : Exception
   `Save` and `Load` use the same check, so a file that saves also opens. Past a
   limit, `Save` throws `ImageFormatException` and writes nothing.
 
+## Adjustments (`Palitra.Tools.Adjustments`)
+```csharp
+record AdjustmentSetting(string Id, string Label, double Minimum, double Maximum,
+                         double Default, double Step, string? LinkGroup = null)
+abstract record AdjustmentParameters
+record SliderValues : AdjustmentParameters        // double this[string id]; SliderValues With(string id, double value)
+record LevelsChannel(byte InputBlack, byte InputWhite, double Gamma, byte OutputBlack, byte OutputWhite)
+record LevelsSettings(LevelsChannel Rgb, LevelsChannel Red, LevelsChannel Green, LevelsChannel Blue) : AdjustmentParameters
+record CurvePoint(byte Input, byte Output)
+enum CurvesMode { Luminosity, Rgb }
+record CurvesSettings(CurvesMode Mode, IReadOnlyList<CurvePoint> Luminosity, IReadOnlyList<CurvePoint> Red,
+                      IReadOnlyList<CurvePoint> Green, IReadOnlyList<CurvePoint> Blue) : AdjustmentParameters
+
+delegate void RowTransform(ReadOnlySpan<Bgra> source, Span<Bgra> result)   // thread-safe
+sealed class Histogram { int[] Red, Green, Blue, Luminosity }              // 256 counts each
+
+interface IAdjustment { string Id; string Name; IReadOnlyList<AdjustmentSetting> Settings;
+                        AdjustmentParameters Defaults; bool HasDialog;
+                        RowTransform Prepare(AdjustmentParameters parameters, Histogram histogram) }
+static class AdjustmentCatalog { IReadOnlyList<IAdjustment> All }           // menu order
+
+sealed class AdjustmentSession : IDisposable {
+  AdjustmentSession(Document document, IAdjustment adjustment)   // applies Defaults to the active layer
+  AdjustmentParameters Parameters { get; set; }                  // reapplies from the original pixels
+  Histogram Histogram { get; }                                   // selected visible pixels of the original
+  bool IsActive { get; }
+  void Finish()                                                  // one undo step, or none without a change
+  void Cancel()                                                  // exact restore; so does Dispose before Finish
+}
+```
+- A session is not an `ITool`. The app calls the active tool's `Finish` before
+  creating one, keeps the dialog modal, and calls `Cancel` on Undo.
+- The setter runs at once on the calling thread. The app sends only the latest
+  slider value and does not queue the ones in between.
+- If the document ends the edit from outside (undo, another `BeginEdit`), the
+  session becomes inactive. The setter, `Finish` and `Cancel` then do nothing.
+- A partial selection mixes original and result by coverage.
+- Slider values are clamped to their range, and a missing or NaN value means the
+  default. Passing another kind of parameters throws `ArgumentException`.
+- Defaults change nothing, except posterize (16 steps) and sepia (100).
+
+## Effects (`Palitra.Tools.Effects`)
+```csharp
+interface IImageOperation { string Id; string Name; IReadOnlyList<AdjustmentSetting> Settings;
+                            AdjustmentParameters Defaults; bool HasDialog }   // also the base of IAdjustment
+record EffectParameters(SliderValues Values, Bgra Color) : AdjustmentParameters
+interface IEffect : IImageOperation { string Menu; void Render(EffectRender render, SliderValues values) }
+sealed class EffectRender { Surface Source; RectI Area; Surface Result; Bgra Color; CancellationToken Cancel;
+                            double Progress; void For<T>(int count, double share, Func<T> local, Action<int, T> body) }
+static class EffectCatalog { IReadOnlyList<IEffect> All }   // in menu order; Menu names the submenu
+
+sealed class EffectSession : IDisposable {
+  EffectSession(Document document, IEffect effect, Bgra color)   // color: the primary color when the dialog opens
+  EffectParameters Defaults { get; }                             // includes a new random "seed" if the effect has one
+  EffectParameters? Parameters { get; }                          // last asked for, clamped
+  double Progress { get; }                                       // 0 to 1, of the latest render
+  bool IsActive { get; }
+  Task UpdateAsync(EffectParameters parameters)                  // renders from the original pixels
+  Task FinishAsync()                                             // one undo step, or none without a change
+  void Cancel()                                                  // exact restore at once; so does Dispose
+}
+```
+- The constructor changes no pixel. The app calls the active tool's `Finish`
+  before it, then `UpdateAsync(Defaults)` to show the first preview.
+- Call the session from the window's thread only and await it there. Rendering
+  runs on other threads, on all cores but one; the layer is written after the
+  await, on the calling thread.
+- A newer `UpdateAsync` cancels the older render, whose task then completes
+  without an error. The layer keeps the previous preview meanwhile.
+- `Progress` has no event: read it on a timer while a task is running.
+- `FinishAsync` waits for the latest render. `Cancel` during it works as at any
+  other time.
+- If the document ends the edit from outside (undo, another `BeginEdit`), the
+  session becomes inactive, the render is cancelled and its result dropped.
+  When a tab closes, the app disposes the session.
+- An error inside an effect restores the layer, ends the session and is thrown
+  by the awaited task.
+- To repeat an effect, pass the stored `EffectParameters` (values, seed and
+  color) to a new session.
+- Reading beyond the canvas repeats the border pixel. Effects may read outside
+  the selection and never write there. Colors are averaged with alpha multiplied
+  in, and partial selections mix the same way.
+
+Memory on a 4000x3000 layer, where one full-size picture is 48 MB:
+- the session holds two, the original and the result (96 MB), and 12 MB of
+  selection coverage;
+- the document's unfinished edit holds one more (48 MB) from the first preview;
+- Gaussian blur uses 96 MB more while it renders. Sharpen and glow, which are
+  built on it, do the same;
+- drop shadow uses 144 MB more (a silhouette of the layer, then the blur);
+- outline uses up to 48 MB more. The other effects need no full-size buffer.
+
+Only one render runs at a time. After `Cancel`, the buffers are released once
+the worker has stopped.
+
 ## History
 - `Entries` lists every step, oldest first. Those from `Position` on are undone.
 - `CanUndo`, `CanRedo` and the `Changed` event drive the History panel.

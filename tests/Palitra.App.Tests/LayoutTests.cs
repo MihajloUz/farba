@@ -40,7 +40,7 @@ public class LayoutTests
         var boxes = window.GetVisualDescendants().OfType<ComboBox>().Where(c => c.IsVisible && c.Bounds.Height > 0)
             .Where(c => Middle(c) < window.Canvas.TranslatePoint(default, window)!.Value.Y).ToList();
         // Options may wrap to a second row; the first row has to line up with the picker.
-        var picker = boxes.Single(b => b.Width == 180);
+        var picker = boxes.Single(b => b.Name == "ToolList");
         var first = boxes.Where(b => b != picker).Min(Middle);
         Assert.InRange(first - Middle(picker), -2, 2);
     });
@@ -61,7 +61,7 @@ public class LayoutTests
         {
             Assert.False(b.IsEnabled);
             Assert.True(b.Opacity < 0.5);
-            Assert.Equal(Brushes.Transparent, b.Resources["ButtonBackgroundDisabled"]);
+            Assert.Equal(Colors.Transparent, ((ISolidColorBrush)b.Background!).Color);
         });
     });
 }

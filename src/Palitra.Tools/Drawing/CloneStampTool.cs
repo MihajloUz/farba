@@ -9,8 +9,17 @@ namespace Palitra.Tools.Drawing;
 /// </summary>
 public sealed class CloneStampTool(ToolContext context) : StrokeTool(context), ITool
 {
-    private sealed record Source(Document Document, Layer Layer, double X, double Y)
+    /// <summary>
+    /// The picture and layer are held weakly: the tool lives as long as the window, and a source
+    /// must not keep a closed picture in memory. A picture that is gone means no source.
+    /// </summary>
+    private sealed class Source(Document document, Layer layer, double x, double y)
     {
+        public WeakReference<Document> Document { get; } = new(document);
+        public WeakReference<Layer> Layer { get; } = new(layer);
+        public double X => x;
+        public double Y => y;
+
         /// <summary>From a painted pixel to the one it reads, once a stroke has fixed it.</summary>
         public (int X, int Y)? Offset { get; set; }
     }
@@ -36,7 +45,9 @@ public sealed class CloneStampTool(ToolContext context) : StrokeTool(context), I
     }
 
     /// <summary>The source, unless it was set in another document.</summary>
-    private Source? Current => ReferenceEquals(_source?.Document, Context.Document) ? _source : null;
+    private Source? Current =>
+        _source is { } source && source.Document.TryGetTarget(out var document)
+            && ReferenceEquals(document, Context.Document) ? source : null;
 
     private protected override bool Starts(ToolInput press)
     {
@@ -59,7 +70,7 @@ public sealed class CloneStampTool(ToolContext context) : StrokeTool(context), I
         var document = Context.Document;
         var active = document.Layers[document.ActiveLayerIndex];
         // A source layer that has since been removed gives way to the active one.
-        var layer = document.Layers.Contains(source.Layer) ? source.Layer : active;
+        var layer = source.Layer.TryGetTarget(out var from) && document.Layers.Contains(from) ? from : active;
         var pixels = layer.Surface;
         // Reading the painted layer takes it as it was, or the copy would copy itself.
         bool own = ReferenceEquals(layer, active);

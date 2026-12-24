@@ -21,6 +21,7 @@ public class RedoTests
         var dialogs = new FakeDialogs();
         var window = new MainWindow(new Engine(), dialogs, new FakeClipboard()) { Width = 1200, Height = 800 };
         window.Show();
+        Dispatcher.UIThread.RunJobs();
         var document = window.ActiveDocument;
         document.AddLayer();
         document.AddLayer();

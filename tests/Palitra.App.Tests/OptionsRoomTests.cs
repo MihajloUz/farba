@@ -71,7 +71,7 @@ public class OptionsRoomTests
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
-        Assert.True(window.FinishButton.IsVisible);
+        Assert.True(window.FinishButton.IsEnabled);
         Assert.Equal(before, window.Canvas.TranslatePoint(default, window)!.Value);
         AssertOnScreen(window, "fill");
     });

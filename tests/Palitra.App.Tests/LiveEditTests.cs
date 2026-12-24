@@ -23,12 +23,14 @@ public class LiveEditTests
     [
         "edit.copySelection", "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
         "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
+        "view.rulers", "view.pixels", "view.inches", "view.centimeters",
         "view.themeSystem", "view.themeLight", "view.themeDark",
         "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",
         "scroll.centerTopLeft", "scroll.centerBottomRight",
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
-        "scroll.home", "scroll.end", "tools.list", "tab.menu", "help.shortcuts", "help.about",
+        "scroll.home", "scroll.end", "tools.list", "tab.menu", "help.shortcuts", "help.about", "help.menu",
+        "shape.next", "shape.previous", "line.startCap", "line.dash", "line.endCap",
     ];
 
     [Fact]
@@ -45,6 +47,7 @@ public class LiveEditTests
             Dispatcher.UIThread.RunJobs();
             string[] expected = Harmless.Contains(id) ? [] : id == "edit.undo" ? ["cancel"] : id == "edit.redo" ? [] : ["finish"];
             if (!expected.SequenceEqual(tool.Events)) wrong.Add($"{id}: {string.Join(',', tool.Events)}");
+            rig.Drop();
         }
         Assert.Empty(wrong);
     });

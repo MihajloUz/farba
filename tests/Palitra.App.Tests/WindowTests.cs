@@ -358,17 +358,17 @@ public class ViewTests
     [Theory]
     [InlineData(945, 1022)]
     [InlineData(1280, 820)]
-    public Task A_fitted_image_is_not_covered_by_panels(int width, int height) => Ui.Run(() =>
+    public Task A_new_window_shows_the_whole_image_in_the_middle(int width, int height) => Ui.Run(() =>
     {
         var rig = new Rig();
         rig.Window.Width = width;
         rig.Window.Height = height;
         Dispatcher.UIThread.RunJobs();
 
-        var image = ImageOnScreen(rig);
-        var panels = rig.Window.PanelBounds.ToList();
-        Assert.Equal(4, panels.Count);
-        Assert.All(panels, panel => Assert.False(panel.Intersects(image), $"{panel} covers {image}"));
+        var (image, canvas) = (ImageOnScreen(rig), rig.Window.Canvas.Bounds.Size);
+        Assert.Equal(canvas.Width / 2, image.Center.X, 0.5);
+        Assert.Equal(canvas.Height / 2, image.Center.Y, 0.5);
+        Assert.True(new Rect(canvas).Contains(image), $"{image} in {canvas}");
     });
 
     [Fact]

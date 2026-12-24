@@ -46,12 +46,14 @@ public sealed partial class MainWindow
         "edit.copySelection",
         "colors.swap", "colors.switch", "brush.smaller", "brush.larger", "brush.smaller5", "brush.larger5",
         "view.zoomIn", "view.zoomOut", "view.zoomWindow", "view.zoomSelection", "view.actualSize", "view.pixelGrid",
+        "view.rulers", "view.pixels", "view.inches", "view.centimeters",
         "view.themeSystem", "view.themeLight", "view.themeDark",
         "scroll.home", "scroll.end", "scroll.up", "scroll.down", "scroll.left", "scroll.right", "scroll.topLeft", "scroll.bottomRight",
         "scroll.centerTopLeft", "scroll.centerBottomRight",
         "panel.tools", "panel.history", "panel.layers", "panel.colors",
         "panel.tools.reset", "panel.history.reset", "panel.layers.reset", "panel.colors.reset",
-        "tools.list", "tab.menu", "help.shortcuts", "help.about",
+        "tools.list", "tab.menu", "help.shortcuts", "help.about", "help.menu",
+        "shape.next", "shape.previous", "line.startCap", "line.dash", "line.endCap",
     ];
 
     private static KeyGesture G(K key, M modifiers = M.None) => new(key, modifiers);
@@ -80,6 +82,8 @@ public sealed partial class MainWindow
         Edit("file.saveAll", "Save a_ll", SaveAll, G(K.S, C | A));
         Edit("file.close", "_Close image", () => CloseTab(ActiveTab), G(K.W, C), G(K.F4, C));
         Edit("file.exit", "E_xit", () => { Close(); return Task.CompletedTask; });
+
+        BuildOperationCommands();
 
         Edit("edit.undo", "_Undo", () => History(undo: true), G(K.Z, C));
         Edit("edit.redo", "_Redo", () => History(undo: false), G(K.Y, C));
@@ -110,6 +114,10 @@ public sealed partial class MainWindow
         Look("view.zoomSelection", "Zoom to _selection", ZoomToSelection, G(K.B, C | S));
         Look("view.actualSize", "_Actual size", () => Canvas.ZoomTo(1), G(K.D0, C), G(K.NumPad0, C));
         Look("view.pixelGrid", "Pixel _grid", () => { Canvas.PixelGrid = !Canvas.PixelGrid; Canvas.InvalidateVisual(); });
+        Look("view.rulers", "_Rulers", () => RulersShown = !RulersShown);
+        Look("view.pixels", "_Pixels", () => Unit = Unit.Pixels);
+        Look("view.inches", "_Inches", () => Unit = Unit.Inches);
+        Look("view.centimeters", "_Centimeters", () => Unit = Unit.Centimeters);
         Look("view.themeSystem", "Follow the system", () => SetTheme(ThemeVariant.Default));
         Look("view.themeLight", "Light", () => SetTheme(ThemeVariant.Light));
         Look("view.themeDark", "Dark", () => SetTheme(ThemeVariant.Dark));
@@ -155,11 +163,17 @@ public sealed partial class MainWindow
 
         Look("colors.swap", "Swap colors", SwapColors, G(K.X));
         Look("colors.switch", "Switch active color",
-            () => { _secondaryActive = !_secondaryActive; RefreshColors(); }, G(K.C));
+            () => _colors?.SwitchActive(), G(K.C));
         Look("brush.smaller", "Narrower brush", () => Widen(-1), G(K.OemOpenBrackets));
         Look("brush.larger", "Wider brush", () => Widen(1), G(K.OemCloseBrackets));
         Look("brush.smaller5", "Narrower brush by 5", () => Widen(-5), G(K.OemOpenBrackets, C));
         Look("brush.larger5", "Wider brush by 5", () => Widen(5), G(K.OemCloseBrackets, C));
+        Look("shape.next", "Next shape", () => StepShape(1), G(K.A));
+        Look("shape.previous", "Previous shape", () => StepShape(-1), G(K.A, S));
+        Look("line.startCap", "Next start cap", () => StepLine("line", () => Context.StartCap = After(Context.StartCap)), G(K.OemComma));
+        Look("line.dash", "Next dash style", () =>
+            StepLine(ToolId == "shapes" ? "shapes" : "line", () => Context.LineDash = After(Context.LineDash)), G(K.OemPeriod));
+        Look("line.endCap", "Next end cap", () => StepLine("line", () => Context.EndCap = After(Context.EndCap)), G(K.OemQuestion));
         Look("tools.list", "Tool list", () => _toolList.IsDropDownOpen = true, G(K.T, A));
 
         Edit("tab.next", "Next image", () => SwitchBy(1), G(K.Tab, C), G(K.PageDown, C));
@@ -198,7 +212,8 @@ public sealed partial class MainWindow
             return Task.CompletedTask;
         }, G(K.OemMinus, A), G(K.Subtract, A));
         Edit("help.shortcuts", "_Keyboard shortcuts", () => _dialogs.ShowShortcuts(Shortcuts()));
-        Edit("help.about", "_About", () => _dialogs.ShowError($"{AppInfo.Name}: an open-source image editor."));
+        Look("help.menu", "Help menu", () => HelpButton.Flyout!.ShowAt(HelpButton), G(K.H, A));
+        Edit("help.about", "_About", () => _dialogs.ShowError($"{AppInfo.Name} {AppInfo.Version}: an open-source image editor."));
     }
 
     private (Key Key, long At) _lastHomeOrEnd;
@@ -213,13 +228,34 @@ public sealed partial class MainWindow
 
     private IReadOnlyList<(string What, string Keys)> Shortcuts()
     {
-        static string Name(KeyGesture g) => g.ToString()
-            .Replace("OemPlus", "Plus").Replace("OemMinus", "Minus").Replace("OemOpenBrackets", "[")
-            .Replace("OemCloseBrackets", "]").Replace("OemPipe", "\\").Replace("OemQuestion", "/")
-            .Replace("Oem4", "[").Replace("OemPeriod", ".").Replace("OemComma", ",").Replace("Oem6", "]").Replace("Oem5", "\\");
+        static string Name(KeyGesture g)
+        {
+            var key = g.Key switch
+            {
+                >= K.D0 and <= K.D9 => (g.Key - K.D0).ToString(),
+                >= K.NumPad0 and <= K.NumPad9 => $"Numpad {g.Key - K.NumPad0}",
+                K.Add => "Numpad Plus",
+                K.Subtract => "Numpad Minus",
+                K.OemPlus => "Plus",
+                K.OemMinus => "Minus",
+                K.OemOpenBrackets => "[",
+                K.OemCloseBrackets => "]",
+                K.OemPipe => "\\",
+                K.OemQuestion => "/",
+                K.OemPeriod => ".",
+                K.OemComma => ",",
+                K.Back => "Backspace",
+                K.Return => "Enter",
+                _ => g.Key.ToString(),
+            };
+            var held = new[] { (M.Control, "Ctrl+"), (M.Shift, "Shift+"), (M.Alt, "Alt+") }
+                .Where(h => g.KeyModifiers.HasFlag(h.Item1)).Select(h => h.Item2);
+            return string.Concat(held) + key;
+        }
         var tools = ToolCatalog.All.Select(t => (t.Name, t.Key.ToString()));
         var commands = _commands.Values.Where(c => c.Keys.Length > 0)
-            .Select(c => (c.Title.Replace("_", "").TrimEnd('…'), string.Join(", ", c.Keys.Select(Name).Distinct())));
+            // In its menu this one is called "Replace", which says nothing on its own.
+            .Select(c => (c.Id == "edit.pasteSelection" ? "Paste selection outline" : c.Title.Replace("_", "").TrimEnd('…'), string.Join(", ", c.Keys.Select(Name).Distinct())));
         // These are read straight from the keyboard and mouse, not through commands.
         (string, string)[] held =
         [
@@ -232,11 +268,36 @@ public sealed partial class MainWindow
     private Point Far => new(ActiveDocument.Width, ActiveDocument.Height);
     private Point Middle => new(Canvas.Bounds.Width / 2, Canvas.Bounds.Height / 2);
 
-    private static void SetTheme(ThemeVariant variant) => Application.Current!.RequestedThemeVariant = variant;
+    private void SetTheme(ThemeVariant variant)
+    {
+        Application.Current!.RequestedThemeVariant = variant;
+        Recent.Theme = variant == ThemeVariant.Default ? null : variant.ToString();
+    }
 
     private void Widen(int by)
     {
         Context.BrushSize = Math.Clamp(Context.BrushSize + by, 1, 2000);
+        RefreshOptions();
+    }
+
+    private static T After<T>(T value, int by = 1) where T : struct, Enum
+    {
+        var all = Enum.GetValues<T>();
+        return all[(Array.IndexOf(all, value) + by + all.Length) % all.Length];
+    }
+
+    private void StepShape(int by)
+    {
+        if (ToolId != "shapes") return;
+        Context.ShapeKind = After(Context.ShapeKind, by);
+        RefreshOptions();
+    }
+
+    /// <summary>The keys of one tool do nothing while another is active.</summary>
+    private void StepLine(string tool, Action change)
+    {
+        if (ToolId != tool) return;
+        change();
         RefreshOptions();
     }
 

@@ -35,6 +35,7 @@ public interface IDialogs
     Task<(int Width, int Height, Anchor Anchor, CanvasFill Fill)?> AskCanvas(int width, int height);
     Task<LayerProperties?> AskLayer(LayerProperties current);
     Task ShowError(string message);
+    Task<bool> AskPrint(string name);
 }
 
 public sealed class Dialogs(Func<Window> owner) : IDialogs
@@ -89,14 +90,14 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
         {
             var button = new Button
             {
-                Content = label,
+                Content = label, MinWidth = 76,
                 IsDefault = row.Children.Count == 0,
                 IsCancel = label is "Cancel" or "Close",
             };
             button.Click += (_, _) => dialog.Close(result());
             row.Children.Add(button);
         }
-        dialog.Content = new StackPanel { Margin = new Thickness(20), Spacing = 16, Children = { body, row } };
+        DialogFrame.Fill(dialog, new StackPanel { Margin = new Thickness(14, 12), Spacing = 14, Children = { body, row } });
         return await dialog.ShowDialog<T?>(owner());
     }
 
@@ -140,6 +141,10 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
             [.. formats.Select(f => ($"Save a {f} copy…", (Func<string?>)(() => f))), ("Close", () => null)]);
 
     public Task ShowError(string message) => Ask<bool>("Something went wrong", Text(message), ("Close", () => true));
+
+    public Task<bool> AskPrint(string name) =>
+        Ask<bool>("Print", Text($"Print {name} on the default printer? A picture larger than the page is made to fit."),
+            ("Print", () => true), ("Cancel", () => false));
 
     public async Task<FlatChoice> AskFlatten(string fileName) =>
         await Ask<FlatChoice?>("Layers will be merged",
@@ -200,11 +205,11 @@ public sealed class Dialogs(Func<Window> owner) : IDialogs
 
     public async Task<(int Width, int Height, Resampling Mode)?> AskResize(int width, int height)
     {
-        var w = Number(width, Document.MaxDimension);
-        var h = Number(height, Document.MaxDimension);
+        var size = new ResizeForm(width, height);
         var mode = Pick(Resampling.Bicubic);
-        return await Ask<(int, int, Resampling)?>("Resize", Form(("Width (px)", w), ("Height (px)", h), ("Resampling", mode)),
-            ("OK", () => ((int)(w.Value ?? width), (int)(h.Value ?? height), (Resampling)mode.SelectedItem!)),
+        var body = new StackPanel { Spacing = 8, Children = { size, Form(("Resampling", mode)) } };
+        return await Ask<(int, int, Resampling)?>("Resize", body,
+            ("OK", () => (size.Result.Width, size.Result.Height, (Resampling)mode.SelectedItem!)),
             ("Cancel", () => null));
     }
 
