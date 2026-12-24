@@ -25,6 +25,22 @@ public sealed class RecentFiles
     public IReadOnlyList<string> Paths => _paths;
     private string? ListFile => _folder is null ? null : Path.Combine(_folder, "recent.txt");
 
+    /// <summary>The theme picked last: "Light", "Dark", or null to follow the system.</summary>
+    public string? Theme
+    {
+        get
+        {
+            string? name = null;
+            Try(() => name = File.ReadAllText(Path.Combine(_folder!, "theme.txt")).Trim());
+            return name is "Light" or "Dark" ? name : null;
+        }
+        set => Try(() =>
+        {
+            Directory.CreateDirectory(_folder!);
+            File.WriteAllText(Path.Combine(_folder!, "theme.txt"), value ?? "System");
+        });
+    }
+
     /// <summary>Where the small picture for a path is kept, or null without a folder.</summary>
     public string? Thumbnail(string path) => _folder is null ? null
         : Path.Combine(_folder, "thumbnails", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..24] + ".png");

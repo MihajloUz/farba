@@ -19,6 +19,8 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var args = desktop.Args ?? [];
+            var recent = new RecentFiles(RecentFiles.DefaultFolder);
+            if (recent.Theme is { } theme) RequestedThemeVariant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
             if (args.Contains("--light")) RequestedThemeVariant = ThemeVariant.Light;
             if (args.Contains("--dark")) RequestedThemeVariant = ThemeVariant.Dark;
 
@@ -27,7 +29,7 @@ public sealed class App : Application
                 new Engine(),
                 new Dialogs(() => window),
                 new SystemClipboard(() => window.Clipboard),
-                new RecentFiles(RecentFiles.DefaultFolder));
+                recent);
             desktop.MainWindow = window;
             if (args.Contains("--demo")) window.ShowSample(Demo.Create());
             foreach (var path in args.Where(a => !a.StartsWith("--"))) window.OpenWhenShown(path);

@@ -261,7 +261,11 @@ public sealed partial class MainWindow
     private Point Far => new(ActiveDocument.Width, ActiveDocument.Height);
     private Point Middle => new(Canvas.Bounds.Width / 2, Canvas.Bounds.Height / 2);
 
-    private static void SetTheme(ThemeVariant variant) => Application.Current!.RequestedThemeVariant = variant;
+    private void SetTheme(ThemeVariant variant)
+    {
+        Application.Current!.RequestedThemeVariant = variant;
+        Recent.Theme = variant == ThemeVariant.Default ? null : variant.ToString();
+    }
 
     private void Widen(int by)
     {
